@@ -6,6 +6,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
     displayName = "Batch Processing",
-    allowedDependencies = {"pubmed :: api", "ftp :: api"}
+    allowedDependencies = {"pubmed", "ftp", "vectorstore"}
 )
 package io.brillianttiger.bio.datacollector.batch;

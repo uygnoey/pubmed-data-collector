@@ -6,7 +6,7 @@
  */
 @org.springframework.modulith.ApplicationModule(
     displayName = "FTP Download",
-    allowedDependencies = {}
+    allowedDependencies = {},
+    type = org.springframework.modulith.ApplicationModule.Type.OPEN
 )
-@org.springframework.modulith.NamedInterface("api")
 package io.brillianttiger.bio.datacollector.ftp;

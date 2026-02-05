@@ -32,7 +32,7 @@ public class VectorSearchResponse {
     /**
      * 검색 결과 개수 / Number of results
      */
-    private Integer total Hits;
+    private Integer totalHits;
 
     /**
      * 검색 결과 논문 목록 / List of result articles

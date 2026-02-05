@@ -19,6 +19,12 @@ public class PubmedReference {
     @Column(name = "pmid", nullable = false)
     private Long pmid;
 
+    @Column(name = "citation", columnDefinition = "TEXT", nullable = false)
+    private String citation;
+
+    @Column(name = "reference_order", nullable = false)
+    private Integer referenceOrder;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

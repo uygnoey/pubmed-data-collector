@@ -30,7 +30,16 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
     private final PubmedMeshHeadingRepository pubmedMeshHeadingRepository;
     private final PubmedMeshQualifierRepository pubmedMeshQualifierRepository;
     private final PubmedKeywordRepository pubmedKeywordRepository;
-    // TODO: Grant, Chemical 등 추가 가능
+    private final PubmedGrantRepository pubmedGrantRepository;
+    private final PubmedChemicalRepository pubmedChemicalRepository;
+    private final PubmedPublicationTypeRepository pubmedPublicationTypeRepository;
+    private final PubmedArticleIdRepository pubmedArticleIdRepository;
+    private final PubmedReferenceRepository pubmedReferenceRepository;
+    private final PubmedReferenceArticleIdRepository pubmedReferenceArticleIdRepository;
+    private final PubmedAbstractSectionRepository pubmedAbstractSectionRepository;
+    private final PubmedArticleDateRepository pubmedArticleDateRepository;
+    private final PubmedArticleLanguageRepository pubmedArticleLanguageRepository;
+    private final PubmedElocationIdRepository pubmedElocationIdRepository;
 
     @Override
     @Transactional
@@ -80,9 +89,50 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
             saveKeywords(pmid, articleDto.getKeywords());
         }
 
-        // TODO: 5. Grants 저장 / Save grants
-        // TODO: 6. Chemicals 저장 / Save chemicals
-        // TODO: 7. Other related entities 저장
+        // 5. Grants 저장 / Save grants
+        if (articleDto.getGrants() != null && !articleDto.getGrants().isEmpty()) {
+            saveGrants(pmid, articleDto.getGrants());
+        }
+
+        // 6. Chemicals 저장 / Save chemicals
+        if (articleDto.getChemicals() != null && !articleDto.getChemicals().isEmpty()) {
+            saveChemicals(pmid, articleDto.getChemicals());
+        }
+
+        // 7. Publication Types 저장 / Save publication types
+        if (articleDto.getPublicationTypes() != null && !articleDto.getPublicationTypes().isEmpty()) {
+            savePublicationTypes(pmid, articleDto.getPublicationTypes());
+        }
+
+        // 8. Article IDs 저장 / Save article IDs
+        if (articleDto.getArticleIds() != null && !articleDto.getArticleIds().isEmpty()) {
+            saveArticleIds(pmid, articleDto.getArticleIds());
+        }
+
+        // 9. References 저장 / Save references
+        if (articleDto.getReferences() != null && !articleDto.getReferences().isEmpty()) {
+            saveReferences(pmid, articleDto.getReferences());
+        }
+
+        // 10. Abstract Sections 저장 / Save abstract sections
+        if (articleDto.getAbstractSections() != null && !articleDto.getAbstractSections().isEmpty()) {
+            saveAbstractSections(pmid, articleDto.getAbstractSections());
+        }
+
+        // 11. Article Dates 저장 / Save article dates
+        if (articleDto.getArticleDates() != null && !articleDto.getArticleDates().isEmpty()) {
+            saveArticleDates(pmid, articleDto.getArticleDates());
+        }
+
+        // 12. Languages 저장 / Save languages
+        if (articleDto.getLanguages() != null && !articleDto.getLanguages().isEmpty()) {
+            saveLanguages(pmid, articleDto.getLanguages());
+        }
+
+        // 13. Elocation IDs 저장 / Save elocation IDs
+        if (articleDto.getElocationIds() != null && !articleDto.getElocationIds().isEmpty()) {
+            saveElocationIds(pmid, articleDto.getElocationIds());
+        }
 
         log.debug("Completed saving article PMID={} with all related data", pmid);
     }
@@ -94,12 +144,8 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
      * @param authorDtos 저자 DTO 리스트 / List of author DTOs
      */
     private void saveAuthors(Long pmid, List<PubmedAuthorDto> authorDtos) {
-        List<PubmedAuthor> authors = new ArrayList<>();
-        List<PubmedAuthorAffiliation> allAffiliations = new ArrayList<>();
-        List<PubmedAuthorIdentifier> allIdentifiers = new ArrayList<>();
-
         for (PubmedAuthorDto authorDto : authorDtos) {
-            // Author 엔티티 생성 / Create author entity
+            // 1. Author 먼저 저장하여 ID 획득 / Save author first to get generated ID
             PubmedAuthor author = PubmedAuthor.builder()
                     .pmid(pmid)
                     .lastName(authorDto.getLastName())
@@ -113,45 +159,37 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
                     .equalContrib(authorDto.getEqualContrib())
                     .authorOrder(authorDto.getAuthorOrder())
                     .build();
-            authors.add(author);
 
-            // Affiliations 추가 / Add affiliations
-            if (authorDto.getAffiliations() != null) {
+            PubmedAuthor savedAuthor = pubmedAuthorRepository.save(author);
+            log.debug("Saved author ID={} for PMID={}", savedAuthor.getId(), pmid);
+
+            // 2. Affiliations 저장 (authorId FK 사용) / Save affiliations with author ID
+            if (authorDto.getAffiliations() != null && !authorDto.getAffiliations().isEmpty()) {
+                List<PubmedAuthorAffiliation> affiliations = new ArrayList<>();
                 for (PubmedAuthorAffiliationDto affDto : authorDto.getAffiliations()) {
-                    allAffiliations.add(PubmedAuthorAffiliation.builder()
-                            .pmid(pmid)
-                            .authorOrder(authorDto.getAuthorOrder())
+                    affiliations.add(PubmedAuthorAffiliation.builder()
+                            .authorId(savedAuthor.getId())
                             .affiliation(affDto.getAffiliation())
                             .affiliationOrder(affDto.getAffiliationOrder())
                             .build());
                 }
+                pubmedAuthorAffiliationRepository.saveAll(affiliations);
+                log.debug("Saved {} affiliations for author ID={}", affiliations.size(), savedAuthor.getId());
             }
 
-            // Identifiers 추가 / Add identifiers
-            if (authorDto.getIdentifiers() != null) {
+            // 3. Identifiers 저장 (authorId FK 사용) / Save identifiers with author ID
+            if (authorDto.getIdentifiers() != null && !authorDto.getIdentifiers().isEmpty()) {
+                List<PubmedAuthorIdentifier> identifiers = new ArrayList<>();
                 for (PubmedAuthorIdentifierDto idDto : authorDto.getIdentifiers()) {
-                    allIdentifiers.add(PubmedAuthorIdentifier.builder()
-                            .pmid(pmid)
-                            .authorOrder(authorDto.getAuthorOrder())
+                    identifiers.add(PubmedAuthorIdentifier.builder()
+                            .authorId(savedAuthor.getId())
                             .source(idDto.getSource())
                             .identifier(idDto.getIdentifier())
                             .build());
                 }
+                pubmedAuthorIdentifierRepository.saveAll(identifiers);
+                log.debug("Saved {} identifiers for author ID={}", identifiers.size(), savedAuthor.getId());
             }
-        }
-
-        // Batch 저장 / Batch save
-        if (!authors.isEmpty()) {
-            pubmedAuthorRepository.saveAll(authors);
-            log.debug("Saved {} authors for PMID={}", authors.size(), pmid);
-        }
-        if (!allAffiliations.isEmpty()) {
-            pubmedAuthorAffiliationRepository.saveAll(allAffiliations);
-            log.debug("Saved {} author affiliations for PMID={}", allAffiliations.size(), pmid);
-        }
-        if (!allIdentifiers.isEmpty()) {
-            pubmedAuthorIdentifierRepository.saveAll(allIdentifiers);
-            log.debug("Saved {} author identifiers for PMID={}", allIdentifiers.size(), pmid);
         }
     }
 
@@ -162,43 +200,34 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
      * @param meshHeadingDtos MeSH Heading DTO 리스트
      */
     private void saveMeshHeadings(Long pmid, List<PubmedMeshHeadingDto> meshHeadingDtos) {
-        List<PubmedMeshHeading> meshHeadings = new ArrayList<>();
-        List<PubmedMeshQualifier> allQualifiers = new ArrayList<>();
-
         for (PubmedMeshHeadingDto meshDto : meshHeadingDtos) {
-            // MeSH Heading 엔티티 생성
+            // 1. MeSH Heading 먼저 저장하여 ID 획득 / Save MeSH heading first to get generated ID
             PubmedMeshHeading meshHeading = PubmedMeshHeading.builder()
                     .pmid(pmid)
                     .descriptorName(meshDto.getDescriptorName())
-                    .descriptorUI(meshDto.getDescriptorUI())
-                    .majorTopicYN(meshDto.getMajorTopicYN())
+                    .descriptorUi(meshDto.getDescriptorUI())
+                    .descriptorMajorYn(meshDto.getMajorTopicYN())
                     .meshOrder(meshDto.getMeshOrder())
                     .build();
-            meshHeadings.add(meshHeading);
 
-            // Qualifiers 추가
-            if (meshDto.getQualifiers() != null) {
+            PubmedMeshHeading savedMeshHeading = pubmedMeshHeadingRepository.save(meshHeading);
+            log.debug("Saved MeSH heading ID={} for PMID={}", savedMeshHeading.getId(), pmid);
+
+            // 2. Qualifiers 저장 (meshHeadingId FK 사용) / Save qualifiers with mesh heading ID
+            if (meshDto.getQualifiers() != null && !meshDto.getQualifiers().isEmpty()) {
+                List<PubmedMeshQualifier> qualifiers = new ArrayList<>();
                 for (PubmedMeshQualifierDto qualifierDto : meshDto.getQualifiers()) {
-                    allQualifiers.add(PubmedMeshQualifier.builder()
-                            .pmid(pmid)
-                            .meshOrder(meshDto.getMeshOrder())
+                    qualifiers.add(PubmedMeshQualifier.builder()
+                            .meshHeadingId(savedMeshHeading.getId())
                             .qualifierName(qualifierDto.getQualifierName())
-                            .qualifierUI(qualifierDto.getQualifierUI())
-                            .majorTopicYN(qualifierDto.getMajorTopicYN())
+                            .qualifierUi(qualifierDto.getQualifierUI())
+                            .majorYn(qualifierDto.getMajorTopicYN())
                             .qualifierOrder(qualifierDto.getQualifierOrder())
                             .build());
                 }
+                pubmedMeshQualifierRepository.saveAll(qualifiers);
+                log.debug("Saved {} qualifiers for MeSH heading ID={}", qualifiers.size(), savedMeshHeading.getId());
             }
-        }
-
-        // Batch 저장
-        if (!meshHeadings.isEmpty()) {
-            pubmedMeshHeadingRepository.saveAll(meshHeadings);
-            log.debug("Saved {} MeSH headings for PMID={}", meshHeadings.size(), pmid);
-        }
-        if (!allQualifiers.isEmpty()) {
-            pubmedMeshQualifierRepository.saveAll(allQualifiers);
-            log.debug("Saved {} MeSH qualifiers for PMID={}", allQualifiers.size(), pmid);
         }
     }
 
@@ -215,7 +244,7 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
             keywords.add(PubmedKeyword.builder()
                     .pmid(pmid)
                     .keyword(keywordDto.getKeyword())
-                    .majorTopicYN(keywordDto.getMajorTopicYN())
+                    .majorTopicYn(keywordDto.getMajorTopicYN())
                     .keywordOrder(keywordDto.getKeywordOrder())
                     .build());
         }
@@ -223,6 +252,240 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
         if (!keywords.isEmpty()) {
             pubmedKeywordRepository.saveAll(keywords);
             log.debug("Saved {} keywords for PMID={}", keywords.size(), pmid);
+        }
+    }
+
+    /**
+     * Grants 저장 / Save grants
+     *
+     * @param pmid PubMed ID
+     * @param grantDtos Grant DTO 리스트
+     */
+    private void saveGrants(Long pmid, List<PubmedGrantDto> grantDtos) {
+        List<PubmedGrant> grants = new ArrayList<>();
+
+        for (PubmedGrantDto grantDto : grantDtos) {
+            grants.add(PubmedGrant.builder()
+                    .pmid(pmid)
+                    .grantId(grantDto.getGrantId())
+                    .acronym(grantDto.getAcronym())
+                    .agency(grantDto.getAgency())
+                    .country(grantDto.getCountry())
+                    .grantOrder(grantDto.getGrantOrder())
+                    .build());
+        }
+
+        if (!grants.isEmpty()) {
+            pubmedGrantRepository.saveAll(grants);
+            log.debug("Saved {} grants for PMID={}", grants.size(), pmid);
+        }
+    }
+
+    /**
+     * Chemicals 저장 / Save chemicals
+     *
+     * @param pmid PubMed ID
+     * @param chemicalDtos Chemical DTO 리스트
+     */
+    private void saveChemicals(Long pmid, List<PubmedChemicalDto> chemicalDtos) {
+        List<PubmedChemical> chemicals = new ArrayList<>();
+
+        for (PubmedChemicalDto chemicalDto : chemicalDtos) {
+            chemicals.add(PubmedChemical.builder()
+                    .pmid(pmid)
+                    .registryNumber(chemicalDto.getRegistryNumber())
+                    .nameOfSubstance(chemicalDto.getNameOfSubstance())
+                    .ui(chemicalDto.getSubstanceUI())
+                    .chemicalOrder(chemicalDto.getChemicalOrder())
+                    .build());
+        }
+
+        if (!chemicals.isEmpty()) {
+            pubmedChemicalRepository.saveAll(chemicals);
+            log.debug("Saved {} chemicals for PMID={}", chemicals.size(), pmid);
+        }
+    }
+
+    /**
+     * Publication Types 저장 / Save publication types
+     *
+     * @param pmid PubMed ID
+     * @param publicationTypeDtos PublicationType DTO 리스트
+     */
+    private void savePublicationTypes(Long pmid, List<PubmedPublicationTypeDto> publicationTypeDtos) {
+        List<PubmedPublicationType> publicationTypes = new ArrayList<>();
+
+        for (PubmedPublicationTypeDto typeDto : publicationTypeDtos) {
+            publicationTypes.add(PubmedPublicationType.builder()
+                    .pmid(pmid)
+                    .publicationType(typeDto.getPublicationType())
+                    .ui(typeDto.getPublicationTypeUI())
+                    .pubTypeOrder(typeDto.getPublicationTypeOrder())
+                    .build());
+        }
+
+        if (!publicationTypes.isEmpty()) {
+            pubmedPublicationTypeRepository.saveAll(publicationTypes);
+            log.debug("Saved {} publication types for PMID={}", publicationTypes.size(), pmid);
+        }
+    }
+
+    /**
+     * Article IDs 저장 / Save article IDs
+     *
+     * @param pmid PubMed ID
+     * @param articleIdDtos ArticleId DTO 리스트
+     */
+    private void saveArticleIds(Long pmid, List<PubmedArticleIdDto> articleIdDtos) {
+        List<PubmedArticleId> articleIds = new ArrayList<>();
+
+        for (PubmedArticleIdDto idDto : articleIdDtos) {
+            articleIds.add(PubmedArticleId.builder()
+                    .pmid(pmid)
+                    .idType(idDto.getIdType())
+                    .articleId(idDto.getIdValue())
+                    .build());
+        }
+
+        if (!articleIds.isEmpty()) {
+            pubmedArticleIdRepository.saveAll(articleIds);
+            log.debug("Saved {} article IDs for PMID={}", articleIds.size(), pmid);
+        }
+    }
+
+    /**
+     * References 저장 / Save references
+     *
+     * @param pmid PubMed ID
+     * @param referenceDtos Reference DTO 리스트
+     */
+    private void saveReferences(Long pmid, List<PubmedReferenceDto> referenceDtos) {
+        int refOrder = 1;
+        for (PubmedReferenceDto refDto : referenceDtos) {
+            // 1. Reference 먼저 저장하여 ID 획득 / Save reference first to get generated ID
+            PubmedReference reference = PubmedReference.builder()
+                    .pmid(pmid)
+                    .citation(refDto.getCitation())
+                    .referenceOrder(refOrder)
+                    .build();
+
+            PubmedReference savedReference = pubmedReferenceRepository.save(reference);
+            log.debug("Saved reference ID={} for PMID={}", savedReference.getId(), pmid);
+
+            // 2. Reference Article IDs 저장 (referenceId FK 사용) / Save reference article IDs with reference ID
+            if (refDto.getArticleIds() != null && !refDto.getArticleIds().isEmpty()) {
+                List<PubmedReferenceArticleId> referenceArticleIds = new ArrayList<>();
+                for (PubmedReferenceArticleIdDto refIdDto : refDto.getArticleIds()) {
+                    referenceArticleIds.add(PubmedReferenceArticleId.builder()
+                            .referenceId(savedReference.getId())
+                            .pmid(pmid)
+                            .referenceOrder(refOrder)
+                            .idType(refIdDto.getIdType())
+                            .articleId(refIdDto.getIdValue())
+                            .build());
+                }
+                pubmedReferenceArticleIdRepository.saveAll(referenceArticleIds);
+                log.debug("Saved {} article IDs for reference ID={}", referenceArticleIds.size(), savedReference.getId());
+            }
+
+            refOrder++;
+        }
+    }
+
+    /**
+     * Abstract Sections 저장 / Save abstract sections
+     *
+     * @param pmid PubMed ID
+     * @param abstractSectionDtos AbstractSection DTO 리스트
+     */
+    private void saveAbstractSections(Long pmid, List<PubmedAbstractSectionDto> abstractSectionDtos) {
+        List<PubmedAbstractSection> sections = new ArrayList<>();
+
+        for (PubmedAbstractSectionDto sectionDto : abstractSectionDtos) {
+            sections.add(PubmedAbstractSection.builder()
+                    .pmid(pmid)
+                    .label(sectionDto.getLabel())
+                    .nlmCategory(sectionDto.getNlmCategory())
+                    .sectionText(sectionDto.getAbstractText())
+                    .sectionOrder(sectionDto.getSectionOrder())
+                    .build());
+        }
+
+        if (!sections.isEmpty()) {
+            pubmedAbstractSectionRepository.saveAll(sections);
+            log.debug("Saved {} abstract sections for PMID={}", sections.size(), pmid);
+        }
+    }
+
+    /**
+     * Article Dates 저장 / Save article dates
+     *
+     * @param pmid PubMed ID
+     * @param articleDateDtos ArticleDate DTO 리스트
+     */
+    private void saveArticleDates(Long pmid, List<PubmedArticleDateDto> articleDateDtos) {
+        List<PubmedArticleDate> articleDates = new ArrayList<>();
+
+        for (PubmedArticleDateDto dateDto : articleDateDtos) {
+            articleDates.add(PubmedArticleDate.builder()
+                    .pmid(pmid)
+                    .dateType(dateDto.getDateType())
+                    .pubYear(dateDto.getYear())
+                    .pubMonth(dateDto.getMonth())
+                    .pubDay(dateDto.getDay())
+                    .build());
+        }
+
+        if (!articleDates.isEmpty()) {
+            pubmedArticleDateRepository.saveAll(articleDates);
+            log.debug("Saved {} article dates for PMID={}", articleDates.size(), pmid);
+        }
+    }
+
+    /**
+     * Languages 저장 / Save languages
+     *
+     * @param pmid PubMed ID
+     * @param languageDtos Language DTO 리스트
+     */
+    private void saveLanguages(Long pmid, List<PubmedArticleLanguageDto> languageDtos) {
+        List<PubmedArticleLanguage> languages = new ArrayList<>();
+
+        for (PubmedArticleLanguageDto langDto : languageDtos) {
+            languages.add(PubmedArticleLanguage.builder()
+                    .pmid(pmid)
+                    .language(langDto.getLanguage())
+                    .languageOrder(langDto.getLanguageOrder())
+                    .build());
+        }
+
+        if (!languages.isEmpty()) {
+            pubmedArticleLanguageRepository.saveAll(languages);
+            log.debug("Saved {} languages for PMID={}", languages.size(), pmid);
+        }
+    }
+
+    /**
+     * Elocation IDs 저장 / Save elocation IDs
+     *
+     * @param pmid PubMed ID
+     * @param elocationIdDtos ElocationId DTO 리스트
+     */
+    private void saveElocationIds(Long pmid, List<PubmedElocationIdDto> elocationIdDtos) {
+        List<PubmedElocationId> elocationIds = new ArrayList<>();
+
+        for (PubmedElocationIdDto idDto : elocationIdDtos) {
+            elocationIds.add(PubmedElocationId.builder()
+                    .pmid(pmid)
+                    .eidType(idDto.getEIdType())
+                    .validYn("Y".equals(idDto.getValidYN()))
+                    .elocationId(idDto.getELocationId())
+                    .build());
+        }
+
+        if (!elocationIds.isEmpty()) {
+            pubmedElocationIdRepository.saveAll(elocationIds);
+            log.debug("Saved {} elocation IDs for PMID={}", elocationIds.size(), pmid);
         }
     }
 

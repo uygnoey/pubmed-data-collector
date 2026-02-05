@@ -55,6 +55,23 @@ spring:
       jdbc-schema-initialization:
         enabled: true
 
+  # Spring AI Configuration
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:your-openai-api-key}
+      embedding:
+        options:
+          model: text-embedding-3-small
+          dimensions: 1536
+    bedrock:
+      aws:
+        region: ${AWS_REGION:us-east-1}
+        access-key: ${AWS_ACCESS_KEY:}
+        secret-key: ${AWS_SECRET_KEY:}
+      titan:
+        embedding:
+          model: amazon.titan-embed-text-v1
+
 # Logging Configuration
 logging:
   level:
@@ -114,21 +131,3 @@ vectorstore:
     secret-key: ${AWS_SECRET_KEY:}
     model: amazon.titan-embed-text-v1
     dimensions: 1536
-
-# Spring AI Configuration
-spring:
-  ai:
-    openai:
-      api-key: ${OPENAI_API_KEY:your-openai-api-key}
-      embedding:
-        options:
-          model: text-embedding-3-small
-          dimensions: 1536
-    bedrock:
-      aws:
-        region: ${AWS_REGION:us-east-1}
-        access-key: ${AWS_ACCESS_KEY:}
-        secret-key: ${AWS_SECRET_KEY:}
-      titan:
-        embedding:
-          model: amazon.titan-embed-text-v1

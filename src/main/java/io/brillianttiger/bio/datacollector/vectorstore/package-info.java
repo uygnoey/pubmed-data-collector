@@ -6,7 +6,7 @@
  */
 @org.springframework.modulith.ApplicationModule(
     displayName = "Vector Store",
-    allowedDependencies = {"pubmed :: api"}
+    allowedDependencies = {"pubmed"},
+    type = org.springframework.modulith.ApplicationModule.Type.OPEN
 )
-@org.springframework.modulith.NamedInterface("api")
 package io.brillianttiger.bio.datacollector.vectorstore;

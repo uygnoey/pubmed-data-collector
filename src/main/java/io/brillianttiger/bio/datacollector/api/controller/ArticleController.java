@@ -1,9 +1,8 @@
 package io.brillianttiger.bio.datacollector.api.controller;
 
+import io.brillianttiger.bio.datacollector.pubmed.api.PubmedQueryService;
 import io.brillianttiger.bio.datacollector.pubmed.domain.PubmedArticle;
-import io.brillianttiger.bio.datacollector.pubmed.repository.PubmedArticleRepository;
-import io.brillianttiger.bio.datacollector.vectorstore.domain.PubmedArticleVector;
-import io.brillianttiger.bio.datacollector.vectorstore.repository.PubmedArticleVectorRepository;
+import io.brillianttiger.bio.datacollector.vectorstore.api.VectorQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -26,8 +25,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ArticleController {
 
-    private final PubmedArticleRepository articleRepository;
-    private final PubmedArticleVectorRepository vectorRepository;
+    private final PubmedQueryService pubmedQueryService;
+    private final VectorQueryService vectorQueryService;
 
     /**
      * PMID로 논문 조회 / Get article by PMID
@@ -38,7 +37,7 @@ public class ArticleController {
     @GetMapping("/{pmid}")
     public ResponseEntity<PubmedArticle> getArticle(@PathVariable Long pmid) {
         log.debug("Fetching article: PMID={}", pmid);
-        return articleRepository.findById(pmid)
+        return pubmedQueryService.findById(pmid)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -56,7 +55,7 @@ public class ArticleController {
             @RequestParam(defaultValue = "20") int size) {
 
         log.debug("Fetching articles: page={}, size={}", page, size);
-        Page<PubmedArticle> articles = articleRepository.findAll(
+        Page<PubmedArticle> articles = pubmedQueryService.findAll(
                 PageRequest.of(page, size, Sort.by("pmid").descending())
         );
         return ResponseEntity.ok(articles);
@@ -69,8 +68,8 @@ public class ArticleController {
      */
     @GetMapping("/stats")
     public ResponseEntity<Map<String, Object>> getStats() {
-        long totalArticles = articleRepository.count();
-        long totalVectors = vectorRepository.count();
+        long totalArticles = pubmedQueryService.count();
+        long totalVectors = vectorQueryService.count();
         double vectorizationRate = totalArticles > 0 ?
                 (double) totalVectors / totalArticles * 100 : 0;
 
@@ -92,8 +91,8 @@ public class ArticleController {
      */
     @GetMapping("/{pmid}/exists")
     public ResponseEntity<Map<String, Boolean>> checkExists(@PathVariable Long pmid) {
-        boolean exists = articleRepository.existsById(pmid);
-        boolean hasVector = vectorRepository.existsByPmid(pmid);
+        boolean exists = pubmedQueryService.existsById(pmid);
+        boolean hasVector = vectorQueryService.existsByPmid(pmid);
 
         return ResponseEntity.ok(Map.of(
                 "exists", exists,

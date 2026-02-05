@@ -30,7 +30,19 @@ public class ModulithTest {
             System.out.println("✅ Module structure is valid!");
         } catch (Exception e) {
             System.err.println("❌ Module violations detected:");
+            System.err.println("Exception type: " + e.getClass().getName());
+            System.err.println("\n=== Full Error Message ===");
             System.err.println(e.getMessage());
+            System.err.println("\n=== Stack Trace ===");
+            e.printStackTrace();
+
+            // Print first 10 lines of message for clarity
+            String[] lines = e.getMessage().split("\n");
+            System.err.println("\n=== First 10 Violations ===");
+            for (int i = 0; i < Math.min(10, lines.length); i++) {
+                System.err.println(lines[i]);
+            }
+
             throw e;
         }
     }

@@ -1,12 +1,12 @@
 package io.brillianttiger.bio.datacollector.batch.tasklet;
 
+import io.brillianttiger.bio.datacollector.pubmed.api.PubmedQueryService;
 import io.brillianttiger.bio.datacollector.pubmed.domain.PubmedArticle;
 import io.brillianttiger.bio.datacollector.pubmed.domain.PubmedMeshHeading;
-import io.brillianttiger.bio.datacollector.pubmed.repository.PubmedArticleRepository;
-import io.brillianttiger.bio.datacollector.pubmed.repository.PubmedMeshHeadingRepository;
 import io.brillianttiger.bio.datacollector.vectorstore.api.EmbeddingService;
+import io.brillianttiger.bio.datacollector.vectorstore.api.VectorQueryService;
+import io.brillianttiger.bio.datacollector.vectorstore.api.VectorStoreService;
 import io.brillianttiger.bio.datacollector.vectorstore.domain.PubmedArticleVector;
-import io.brillianttiger.bio.datacollector.vectorstore.repository.PubmedArticleVectorRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.StepContribution;
@@ -33,9 +33,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class VectorizeTasklet implements Tasklet {
 
-    private final PubmedArticleRepository articleRepository;
-    private final PubmedMeshHeadingRepository meshHeadingRepository;
-    private final PubmedArticleVectorRepository vectorRepository;
+    private final PubmedQueryService pubmedQueryService;
+    private final VectorQueryService vectorQueryService;
+    private final VectorStoreService vectorStoreService;
     private final EmbeddingService embeddingService;
 
     @Value("${vectorstore.embedding.batch-size:100}")
@@ -95,10 +95,10 @@ public class VectorizeTasklet implements Tasklet {
      */
     private List<PubmedArticle> findArticlesNotVectorized() {
         // 모든 논문 조회
-        List<PubmedArticle> allArticles = articleRepository.findAll();
+        List<PubmedArticle> allArticles = pubmedQueryService.findAllArticles();
 
         // 이미 벡터화된 PMID 조회
-        List<Long> vectorizedPmids = vectorRepository.findAll().stream()
+        List<Long> vectorizedPmids = vectorQueryService.findAll().stream()
                 .map(PubmedArticleVector::getPmid)
                 .collect(Collectors.toList());
 
@@ -153,7 +153,7 @@ public class VectorizeTasklet implements Tasklet {
 
         // 4. 벡터 저장 / Save vectors
         if (!vectors.isEmpty()) {
-            vectorRepository.saveAll(vectors);
+            vectorStoreService.saveAll(vectors);
             log.debug("Saved {} vectors to database", vectors.size());
         }
 
@@ -198,7 +198,7 @@ public class VectorizeTasklet implements Tasklet {
      * @return MeSH 용어 목록 / List of MeSH terms
      */
     private List<String> extractMeshTerms(Long pmid) {
-        List<PubmedMeshHeading> meshHeadings = meshHeadingRepository.findByPmid(pmid);
+        List<PubmedMeshHeading> meshHeadings = pubmedQueryService.findMeshHeadingsByPmid(pmid);
 
         return meshHeadings.stream()
                 .map(PubmedMeshHeading::getDescriptorName)

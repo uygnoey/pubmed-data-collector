@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2024//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_240101.dtd">
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Automated">
+      <PMID Version="1">38000001</PMID>
+      <DateCompleted>
+        <Year>2024</Year>
+        <Month>01</Month>
+        <Day>15</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2024</Year>
+        <Month>01</Month>
+        <Day>20</Day>
+      </DateRevised>
+      <Article PubModel="Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1234-5678</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>10</Volume>
+            <Issue>1</Issue>
+            <PubDate>
+              <Year>2024</Year>
+              <Month>Jan</Month>
+              <Day>15</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>Test Journal of Medicine</Title>
+          <ISOAbbreviation>Test J Med</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Sample Article for Testing PubMed Data Collector</ArticleTitle>
+        <Pagination>
+          <StartPage>123</StartPage>
+          <EndPage>130</EndPage>
+          <MedlinePgn>123-130</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1234/test.2024.001</ELocationID>
+        <Abstract>
+          <AbstractText Label="BACKGROUND" NlmCategory="BACKGROUND">This is a sample abstract for testing the PubMed data collector system.</AbstractText>
+          <AbstractText Label="METHODS" NlmCategory="METHODS">We used automated testing methods to verify the data collection pipeline.</AbstractText>
+          <AbstractText Label="RESULTS" NlmCategory="RESULTS">The system successfully parsed and stored all PubMed article data.</AbstractText>
+          <AbstractText Label="CONCLUSIONS" NlmCategory="CONCLUSIONS">The PubMed data collector is working as expected.</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y" EqualContrib="N">
+            <LastName>Smith</LastName>
+            <ForeName>John</ForeName>
+            <Initials>J</Initials>
+            <AffiliationInfo>
+              <Affiliation>Department of Computer Science, Test University, Test City, Test Country.</Affiliation>
+            </AffiliationInfo>
+            <Identifier Source="ORCID">0000-0001-2345-6789</Identifier>
+          </Author>
+          <Author ValidYN="Y" EqualContrib="N">
+            <LastName>Johnson</LastName>
+            <ForeName>Mary</ForeName>
+            <Initials>M</Initials>
+            <AffiliationInfo>
+              <Affiliation>Department of Data Science, Test Institute, Test City, Test Country.</Affiliation>
+            </AffiliationInfo>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <GrantList CompleteYN="Y">
+          <Grant>
+            <GrantID>TEST-001</GrantID>
+            <Acronym>TST</Acronym>
+            <Agency>Test Research Foundation</Agency>
+            <Country>Test Country</Country>
+          </Grant>
+        </GrantList>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D013485">Research Support, Non-U.S. Gov't</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2024</Year>
+          <Month>01</Month>
+          <Day>10</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>Test Country</Country>
+        <MedlineTA>Test J Med</MedlineTA>
+        <NlmUniqueID>12345678</NlmUniqueID>
+        <ISSNLinking>1234-5678</ISSNLinking>
+      </MedlineJournalInfo>
+      <ChemicalList>
+        <Chemical>
+          <RegistryNumber>123-45-6</RegistryNumber>
+          <NameOfSubstance UI="D000001">Test Chemical A</NameOfSubstance>
+        </Chemical>
+        <Chemical>
+          <RegistryNumber>789-01-2</RegistryNumber>
+          <NameOfSubstance UI="D000002">Test Chemical B</NameOfSubstance>
+        </Chemical>
+      </ChemicalList>
+      <MeshHeadingList>
+        <MeshHeading>
+          <DescriptorName UI="D000001" MajorTopicYN="Y">Test Descriptor A</DescriptorName>
+          <QualifierName UI="Q000001" MajorTopicYN="N">Test Qualifier 1</QualifierName>
+          <QualifierName UI="Q000002" MajorTopicYN="Y">Test Qualifier 2</QualifierName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000002" MajorTopicYN="N">Test Descriptor B</DescriptorName>
+        </MeshHeading>
+        <MeshHeading>
+          <DescriptorName UI="D000003" MajorTopicYN="Y">Machine Learning</DescriptorName>
+        </MeshHeading>
+      </MeshHeadingList>
+      <KeywordList Owner="NOTNLM">
+        <Keyword MajorTopicYN="Y">Data Collection</Keyword>
+        <Keyword MajorTopicYN="N">PubMed</Keyword>
+        <Keyword MajorTopicYN="N">Testing</Keyword>
+      </KeywordList>
+      <CoiStatement>The authors declare no conflicts of interest.</CoiStatement>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">38000001</ArticleId>
+        <ArticleId IdType="doi">10.1234/test.2024.001</ArticleId>
+        <ArticleId IdType="pmc">PMC12345678</ArticleId>
+      </ArticleIdList>
+      <ReferenceList>
+        <Reference>
+          <Citation>Smith J, et al. Previous work on data collection. Test J. 2023;9(1):100-110.</Citation>
+          <ArticleIdList>
+            <ArticleId IdType="pubmed">37000001</ArticleId>
+          </ArticleIdList>
+        </Reference>
+        <Reference>
+          <Citation>Johnson M. Advances in automated testing. Data Sci J. 2023;5(2):200-215.</Citation>
+          <ArticleIdList>
+            <ArticleId IdType="doi">10.1234/dsj.2023.002</ArticleId>
+          </ArticleIdList>
+        </Reference>
+      </ReferenceList>
+    </PubmedData>
+  </PubmedArticle>
+</PubmedArticleSet>

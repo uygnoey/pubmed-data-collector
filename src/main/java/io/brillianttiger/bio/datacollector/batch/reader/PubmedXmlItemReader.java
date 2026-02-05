@@ -1,18 +1,14 @@
 package io.brillianttiger.bio.datacollector.batch.reader;
 
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedArticleDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorAffiliationDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorIdentifierDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedMeshHeadingDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedMeshQualifierDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedKeywordDto;
+import io.brillianttiger.bio.datacollector.pubmed.api.*;
 import io.brillianttiger.bio.parser.pubmed.parser.PubmedXmlParser;
+import io.brillianttiger.bio.parser.pubmed.model.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.item.ItemReader;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -123,6 +119,7 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
 
         var medlineCitation = source.getMedlineCitation();
         var article = medlineCitation.getArticle();
+        var pubmedData = source.getPubmedData();
 
         if (article == null) {
             return null;
@@ -404,6 +401,33 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
         // Keywords 추출 / Extract keywords
         List<PubmedKeywordDto> keywords = parseKeywords(medlineCitation);
 
+        // Grants 추출 / Extract grants
+        List<PubmedGrantDto> grants = parseGrants(medlineCitation);
+
+        // Chemicals 추출 / Extract chemicals
+        List<PubmedChemicalDto> chemicals = parseChemicals(medlineCitation);
+
+        // Publication Types 추출 / Extract publication types
+        List<PubmedPublicationTypeDto> publicationTypes = parsePublicationTypes(medlineCitation);
+
+        // Article IDs 추출 / Extract article IDs
+        List<PubmedArticleIdDto> articleIds = pubmedData != null ? parseArticleIds(pubmedData) : new ArrayList<>();
+
+        // References 추출 / Extract references
+        List<PubmedReferenceDto> references = pubmedData != null ? parseReferences(pubmedData) : new ArrayList<>();
+
+        // Abstract Sections 추출 / Extract abstract sections
+        List<PubmedAbstractSectionDto> abstractSections = parseAbstractSections(medlineCitation);
+
+        // Article Dates 추출 / Extract article dates
+        List<PubmedArticleDateDto> articleDates = parseArticleDates(medlineCitation);
+
+        // Languages 추출 / Extract languages
+        List<PubmedArticleLanguageDto> languages = parseLanguages(medlineCitation);
+
+        // ELocation IDs 추출 / Extract elocation IDs
+        List<PubmedElocationIdDto> elocationIds = parseElocationIds(medlineCitation);
+
         return PubmedArticleDto.builder()
                 .pmid(pmid)
                 .pmidVersion(pmidVersion)
@@ -451,6 +475,15 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
                 .authors(authors)
                 .meshHeadings(meshHeadings)
                 .keywords(keywords)
+                .grants(grants)
+                .chemicals(chemicals)
+                .publicationTypes(publicationTypes)
+                .articleIds(articleIds)
+                .references(references)
+                .abstractSections(abstractSections)
+                .articleDates(articleDates)
+                .languages(languages)
+                .elocationIds(elocationIds)
                 .build();
     }
 
@@ -476,7 +509,7 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
                 }
 
                 String descriptorName = meshHeading.getDescriptorName().getValue();
-                String descriptorUI = meshHeading.getDescriptorName().getUI();
+                String descriptorUI = meshHeading.getDescriptorName().getUi();
                 Boolean majorTopicYN = "Y".equals(meshHeading.getDescriptorName().getMajorTopicYN());
 
                 // Qualifiers 파싱
@@ -487,7 +520,7 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
                         if (qualifier != null && qualifier.getValue() != null) {
                             qualifiers.add(PubmedMeshQualifierDto.builder()
                                     .qualifierName(qualifier.getValue())
-                                    .qualifierUI(qualifier.getUI())
+                                    .qualifierUI(qualifier.getUi())
                                     .majorTopicYN("Y".equals(qualifier.getMajorTopicYN()))
                                     .qualifierOrder(qualifierOrder++)
                                     .build());
@@ -598,8 +631,6 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
         // Basic author information / 기본 저자 정보
         String lastName = sourceAuthor.getLastName() != null ? sourceAuthor.getLastName().getValue() : null;
         String foreName = sourceAuthor.getForeName() != null ? sourceAuthor.getForeName().getValue() : null;
-        String firstName = sourceAuthor.getFirstName() != null ? sourceAuthor.getFirstName().getValue() : null;
-        String middleName = sourceAuthor.getMiddleName() != null ? sourceAuthor.getMiddleName().getValue() : null;
         String initials = sourceAuthor.getInitials() != null ? sourceAuthor.getInitials().getValue() : null;
         String suffix = sourceAuthor.getSuffix() != null ? sourceAuthor.getSuffix().getValue() : null;
         String collectiveName = sourceAuthor.getCollectiveName() != null ? sourceAuthor.getCollectiveName().getValue() : null;
@@ -607,28 +638,28 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
         Boolean validYn = sourceAuthor.getValidYN() != null ? "Y".equals(sourceAuthor.getValidYN()) : null;
         Boolean equalContrib = sourceAuthor.getEqualContrib() != null ? "Y".equals(sourceAuthor.getEqualContrib()) : null;
 
-        // Affiliations / 소속 정보
+        // Affiliations / 소속 정보 (수정: getAffiliationInfos() 메서드 사용)
         List<PubmedAuthorAffiliationDto> affiliations = new ArrayList<>();
-        if (sourceAuthor.getAffiliationInfo() != null && sourceAuthor.getAffiliationInfo().getAffiliations() != null) {
+        if (sourceAuthor.getAffiliationInfos() != null) {
             int affiliationOrder = 1;
-            for (var affiliation : sourceAuthor.getAffiliationInfo().getAffiliations()) {
-                if (affiliation != null && affiliation.getValue() != null) {
+            for (var affiliationInfo : sourceAuthor.getAffiliationInfos()) {
+                if (affiliationInfo != null && affiliationInfo.getAffiliation() != null
+                        && affiliationInfo.getAffiliation().getValue() != null) {
                     affiliations.add(PubmedAuthorAffiliationDto.builder()
-                            .affiliation(affiliation.getValue())
+                            .affiliation(affiliationInfo.getAffiliation().getValue())
                             .affiliationOrder(affiliationOrder++)
                             .build());
                 }
             }
         }
 
-        // Identifiers / 식별자
+        // Identifiers / 식별자 (수정: getSource()는 String 반환)
         List<PubmedAuthorIdentifierDto> identifiers = new ArrayList<>();
         if (sourceAuthor.getIdentifiers() != null) {
             for (var identifier : sourceAuthor.getIdentifiers()) {
                 if (identifier != null && identifier.getValue() != null) {
-                    String source = identifier.getSource() != null ? identifier.getSource().name() : null;
                     identifiers.add(PubmedAuthorIdentifierDto.builder()
-                            .source(source)
+                            .source(identifier.getSource())
                             .identifier(identifier.getValue())
                             .build());
                 }
@@ -638,8 +669,6 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
         return PubmedAuthorDto.builder()
                 .lastName(lastName)
                 .foreName(foreName)
-                .firstName(firstName)
-                .middleName(middleName)
                 .initials(initials)
                 .suffix(suffix)
                 .collectiveName(collectiveName)
@@ -649,5 +678,277 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
                 .affiliations(affiliations)
                 .identifiers(identifiers)
                 .build();
+    }
+
+    /**
+     * Grant 정보 파싱 / Parse grant information
+     */
+    private List<PubmedGrantDto> parseGrants(MedlineCitation citation) {
+        List<PubmedGrantDto> grants = new ArrayList<>();
+
+        if (citation.getArticle().getGrantList() == null) {
+            return grants;
+        }
+
+        int grantOrder = 1;
+        for (var grant : citation.getArticle().getGrantList().getGrants()) {
+            grants.add(PubmedGrantDto.builder()
+                    .grantId(grant.getGrantID() != null ? grant.getGrantID().getValue() : null)
+                    .acronym(grant.getAcronym() != null ? grant.getAcronym().getValue() : null)
+                    .agency(grant.getAgency() != null ? grant.getAgency().getValue() : null)
+                    .country(grant.getCountry() != null ? grant.getCountry().getValue() : null)
+                    .grantOrder(grantOrder++)
+                    .build());
+        }
+
+        return grants;
+    }
+
+    /**
+     * Chemical 정보 파싱 / Parse chemical information
+     */
+    private List<PubmedChemicalDto> parseChemicals(MedlineCitation citation) {
+        List<PubmedChemicalDto> chemicals = new ArrayList<>();
+
+        if (citation.getChemicalList() == null) {
+            return chemicals;
+        }
+
+        int chemicalOrder = 1;
+        for (var chemical : citation.getChemicalList().getChemicals()) {
+            chemicals.add(PubmedChemicalDto.builder()
+                    .registryNumber(chemical.getRegistryNumber() != null ? chemical.getRegistryNumber().getValue() : null)
+                    .nameOfSubstance(chemical.getNameOfSubstance() != null ? chemical.getNameOfSubstance().getValue() : null)
+                    .substanceUI(chemical.getNameOfSubstance() != null ? chemical.getNameOfSubstance().getUi() : null)
+                    .chemicalOrder(chemicalOrder++)
+                    .build());
+        }
+
+        return chemicals;
+    }
+
+    /**
+     * PublicationType 정보 파싱 / Parse publication type information
+     */
+    private List<PubmedPublicationTypeDto> parsePublicationTypes(MedlineCitation citation) {
+        List<PubmedPublicationTypeDto> publicationTypes = new ArrayList<>();
+
+        // 수정: getPublicationTypeList() 메서드 사용
+        if (citation.getArticle() == null || citation.getArticle().getPublicationTypeList() == null
+                || citation.getArticle().getPublicationTypeList().getPublicationTypes() == null) {
+            return publicationTypes;
+        }
+
+        int typeOrder = 1;
+        for (var pubType : citation.getArticle().getPublicationTypeList().getPublicationTypes()) {
+            publicationTypes.add(PubmedPublicationTypeDto.builder()
+                    .publicationType(pubType.getValue())
+                    .publicationTypeUI(pubType.getUi())
+                    .publicationTypeOrder(typeOrder++)
+                    .build());
+        }
+
+        return publicationTypes;
+    }
+
+    /**
+     * ArticleId 정보 파싱 / Parse article ID information
+     */
+    private List<PubmedArticleIdDto> parseArticleIds(PubmedData pubmedData) {
+        List<PubmedArticleIdDto> articleIds = new ArrayList<>();
+
+        if (pubmedData.getArticleIdList() == null) {
+            return articleIds;
+        }
+
+        for (var articleId : pubmedData.getArticleIdList().getArticleIds()) {
+            articleIds.add(PubmedArticleIdDto.builder()
+                    .idType(articleId.getIdType() != null ? articleId.getIdType().getValue() : null)
+                    .idValue(articleId.getValue())
+                    .build());
+        }
+
+        return articleIds;
+    }
+
+    /**
+     * Reference 정보 파싱 / Parse reference information
+     */
+    private List<PubmedReferenceDto> parseReferences(PubmedData pubmedData) {
+        List<PubmedReferenceDto> references = new ArrayList<>();
+
+        // 수정: getReferenceLists() 메서드 사용
+        if (pubmedData.getReferenceLists() == null) {
+            return references;
+        }
+
+        for (var refList : pubmedData.getReferenceLists()) {
+            if (refList.getReferences() == null) {
+                continue;
+            }
+
+            for (var reference : refList.getReferences()) {
+                List<PubmedReferenceArticleIdDto> refArticleIds = new ArrayList<>();
+
+                if (reference.getArticleIdList() != null && reference.getArticleIdList().getArticleIds() != null) {
+                    for (var articleId : reference.getArticleIdList().getArticleIds()) {
+                        String idType = articleId.getIdType() != null ? articleId.getIdType().getValue() : null;
+                        refArticleIds.add(PubmedReferenceArticleIdDto.builder()
+                                .idType(idType)
+                                .idValue(articleId.getValue())
+                                .build());
+                    }
+                }
+
+                // Citation 객체에서 getValue() 호출
+                String citationText = reference.getCitation() != null ?
+                    reference.getCitation().getValue() : null;
+
+                references.add(PubmedReferenceDto.builder()
+                        .citation(citationText)
+                        .articleIds(refArticleIds)
+                        .build());
+            }
+        }
+
+        return references;
+    }
+
+    /**
+     * AbstractSection 정보 파싱 / Parse abstract section information
+     */
+    private List<PubmedAbstractSectionDto> parseAbstractSections(MedlineCitation citation) {
+        List<PubmedAbstractSectionDto> sections = new ArrayList<>();
+
+        // 수정: getAbstractInfo() 메서드 사용
+        if (citation.getArticle() == null || citation.getArticle().getAbstractInfo() == null ||
+            citation.getArticle().getAbstractInfo().getAbstractTexts() == null) {
+            return sections;
+        }
+
+        int sectionOrder = 1;
+        for (var abstractText : citation.getArticle().getAbstractInfo().getAbstractTexts()) {
+            String nlmCategory = abstractText.getNlmCategory() != null ?
+                abstractText.getNlmCategory().name() : null;
+
+            sections.add(PubmedAbstractSectionDto.builder()
+                    .label(abstractText.getLabel())
+                    .nlmCategory(nlmCategory)
+                    .abstractText(abstractText.getValue())
+                    .sectionOrder(sectionOrder++)
+                    .build());
+        }
+
+        return sections;
+    }
+
+    /**
+     * ArticleDate 정보 파싱 / Parse article date information
+     */
+    private List<PubmedArticleDateDto> parseArticleDates(MedlineCitation citation) {
+        List<PubmedArticleDateDto> articleDates = new ArrayList<>();
+
+        // 수정: getArticleDates() 메서드 사용 (List 직접 반환)
+        if (citation.getArticle() == null || citation.getArticle().getArticleDates() == null) {
+            return articleDates;
+        }
+
+        for (var articleDate : citation.getArticle().getArticleDates()) {
+            Integer year = null;
+            Integer month = null;
+            Integer day = null;
+
+            if (articleDate.getYear() != null && articleDate.getYear().getValue() != null) {
+                try {
+                    year = Integer.parseInt(articleDate.getYear().getValue());
+                } catch (NumberFormatException e) {
+                    log.warn("Invalid year in ArticleDate: {}", articleDate.getYear().getValue());
+                }
+            }
+            if (articleDate.getMonth() != null && articleDate.getMonth().getValue() != null) {
+                try {
+                    month = Integer.parseInt(articleDate.getMonth().getValue());
+                } catch (NumberFormatException e) {
+                    log.warn("Invalid month in ArticleDate: {}", articleDate.getMonth().getValue());
+                }
+            }
+            if (articleDate.getDay() != null && articleDate.getDay().getValue() != null) {
+                try {
+                    day = Integer.parseInt(articleDate.getDay().getValue());
+                } catch (NumberFormatException e) {
+                    log.warn("Invalid day in ArticleDate: {}", articleDate.getDay().getValue());
+                }
+            }
+
+            LocalDate date = null;
+            if (year != null && month != null && day != null) {
+                try {
+                    date = LocalDate.of(year, month, day);
+                } catch (Exception e) {
+                    log.warn("Invalid date in ArticleDate: {}-{}-{}", year, month, day);
+                }
+            }
+
+            articleDates.add(PubmedArticleDateDto.builder()
+                    .dateType(articleDate.getDateType())
+                    .date(date)
+                    .year(year)
+                    .month(month)
+                    .day(day)
+                    .build());
+        }
+
+        return articleDates;
+    }
+
+    /**
+     * Language 정보 파싱 / Parse language information
+     */
+    private List<PubmedArticleLanguageDto> parseLanguages(MedlineCitation citation) {
+        List<PubmedArticleLanguageDto> languages = new ArrayList<>();
+
+        // 수정: getLanguages() 메서드 사용 (Language 객체 리스트 반환)
+        if (citation.getArticle() == null || citation.getArticle().getLanguages() == null) {
+            return languages;
+        }
+
+        int languageOrder = 1;
+        for (var language : citation.getArticle().getLanguages()) {
+            if (language != null && language.getValue() != null) {
+                languages.add(PubmedArticleLanguageDto.builder()
+                        .language(language.getValue())
+                        .languageOrder(languageOrder++)
+                        .build());
+            }
+        }
+
+        return languages;
+    }
+
+    /**
+     * ElocationId 정보 파싱 / Parse elocation ID information
+     */
+    private List<PubmedElocationIdDto> parseElocationIds(MedlineCitation citation) {
+        List<PubmedElocationIdDto> elocationIds = new ArrayList<>();
+
+        // 수정: getELocationIDs() 메서드 사용 (List 직접 반환)
+        if (citation.getArticle() == null || citation.getArticle().getELocationIDs() == null) {
+            return elocationIds;
+        }
+
+        for (var elocationId : citation.getArticle().getELocationIDs()) {
+            if (elocationId != null) {
+                String eIdType = elocationId.getEIdType() != null ?
+                    elocationId.getEIdType().name() : null;
+
+                elocationIds.add(PubmedElocationIdDto.builder()
+                        .eIdType(eIdType)
+                        .validYN(elocationId.getValidYN())
+                        .eLocationId(elocationId.getValue())
+                        .build());
+            }
+        }
+
+        return elocationIds;
     }
 }

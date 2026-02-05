@@ -93,4 +93,13 @@ public class PubmedArticleDto {
     private List<PubmedAuthorDto> authors;
     private List<PubmedMeshHeadingDto> meshHeadings;
     private List<PubmedKeywordDto> keywords;
+    private List<PubmedGrantDto> grants;
+    private List<PubmedChemicalDto> chemicals;
+    private List<PubmedPublicationTypeDto> publicationTypes;
+    private List<PubmedArticleIdDto> articleIds;
+    private List<PubmedReferenceDto> references;
+    private List<PubmedAbstractSectionDto> abstractSections;
+    private List<PubmedArticleDateDto> articleDates;
+    private List<PubmedArticleLanguageDto> languages;
+    private List<PubmedElocationIdDto> elocationIds;
 }
