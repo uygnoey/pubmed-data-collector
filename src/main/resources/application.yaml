@@ -93,3 +93,42 @@ batch:
 app:
   name: PubMed Data Collector
   version: 1.0.0
+
+# Vector Store Configuration
+vectorstore:
+  # Embedding Provider: 'openai' or 'aws-titan'
+  embedding:
+    provider: ${EMBEDDING_PROVIDER:openai}
+    batch-size: 100  # 한 번에 임베딩할 텍스트 개수
+
+  # OpenAI Configuration
+  openai:
+    api-key: ${OPENAI_API_KEY:your-openai-api-key}
+    model: text-embedding-3-small
+    dimensions: 1536
+
+  # AWS Bedrock Configuration
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    access-key: ${AWS_ACCESS_KEY:}
+    secret-key: ${AWS_SECRET_KEY:}
+    model: amazon.titan-embed-text-v1
+    dimensions: 1536
+
+# Spring AI Configuration
+spring:
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:your-openai-api-key}
+      embedding:
+        options:
+          model: text-embedding-3-small
+          dimensions: 1536
+    bedrock:
+      aws:
+        region: ${AWS_REGION:us-east-1}
+        access-key: ${AWS_ACCESS_KEY:}
+        secret-key: ${AWS_SECRET_KEY:}
+      titan:
+        embedding:
+          model: amazon.titan-embed-text-v1

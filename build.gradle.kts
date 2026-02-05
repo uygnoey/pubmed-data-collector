@@ -22,15 +22,18 @@ configurations {
 
 repositories {
     mavenCentral()
+    maven { url = uri("https://repo.spring.io/milestone") }
 }
 
 ext {
     set("modulithVersion", "1.2.7")
+    set("springAiVersion", "1.0.0-M4")
 }
 
 dependencyManagement {
     imports {
         mavenBom("org.springframework.modulith:spring-modulith-bom:${property("modulithVersion")}")
+        mavenBom("org.springframework.ai:spring-ai-bom:${property("springAiVersion")}")
     }
 }
 
@@ -65,6 +68,12 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("com.pgvector:pgvector:0.1.4")
+
+    // Vector Store & Embeddings
+    implementation("org.springframework.ai:spring-ai-pgvector-store")
+    implementation("org.springframework.ai:spring-ai-openai")
+    implementation("org.springframework.ai:spring-ai-bedrock")
 
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
