@@ -5,6 +5,7 @@ import io.brillianttiger.bio.datacollector.batch.processor.PubmedProcessor;
 import io.brillianttiger.bio.datacollector.batch.reader.PubmedXmlItemReader;
 import io.brillianttiger.bio.datacollector.batch.tasklet.FileCleanupTasklet;
 import io.brillianttiger.bio.datacollector.batch.tasklet.FtpDownloadTasklet;
+import io.brillianttiger.bio.datacollector.batch.tasklet.VectorizeTasklet;
 import io.brillianttiger.bio.datacollector.batch.writer.PubmedItemWriter;
 import io.brillianttiger.bio.datacollector.pubmed.api.PubmedArticleDto;
 import lombok.RequiredArgsConstructor;
@@ -38,8 +39,8 @@ public class PubmedBatchConfig {
     /**
      * PubMed Update Job
      *
-     * KR: 일일 업데이트 파일 처리 Job
-     * EN: Daily update files processing job
+     * KR: 일일 업데이트 파일 처리 Job (FTP → DB 저장 → 벡터화)
+     * EN: Daily update files processing job (FTP → DB save → Vectorization)
      */
     @Bean
     public Job pubmedUpdateJob(
@@ -47,12 +48,14 @@ public class PubmedBatchConfig {
             PubmedXmlItemReader xmlItemReader,
             PubmedProcessor pubmedProcessor,
             PubmedItemWriter pubmedItemWriter,
+            VectorizeTasklet vectorizeTasklet,
             FileCleanupTasklet fileCleanupTasklet) {
 
         return new JobBuilder("pubmedUpdateJob", jobRepository)
                 .listener(batchExecutionHistoryListener)
                 .start(downloadUpdateFilesStep(ftpDownloadTasklet))
                 .next(processUpdateFilesStep(xmlItemReader, pubmedProcessor, pubmedItemWriter))
+                .next(vectorizeStep(vectorizeTasklet))
                 .next(cleanupStep(fileCleanupTasklet))
                 .build();
     }
@@ -60,8 +63,8 @@ public class PubmedBatchConfig {
     /**
      * PubMed Baseline Job
      *
-     * KR: Baseline 전체 파일 처리 Job (수동 실행용)
-     * EN: Baseline full files processing job (for manual execution)
+     * KR: Baseline 전체 파일 처리 Job (FTP → DB 저장 → 벡터화)
+     * EN: Baseline full files processing job (FTP → DB save → Vectorization)
      */
     @Bean
     public Job pubmedBaselineJob(
@@ -69,12 +72,14 @@ public class PubmedBatchConfig {
             PubmedXmlItemReader xmlItemReader,
             PubmedProcessor pubmedProcessor,
             PubmedItemWriter pubmedItemWriter,
+            VectorizeTasklet vectorizeTasklet,
             FileCleanupTasklet fileCleanupTasklet) {
 
         return new JobBuilder("pubmedBaselineJob", jobRepository)
                 .listener(batchExecutionHistoryListener)
                 .start(downloadBaselineFilesStep(ftpDownloadTasklet))
                 .next(processBaselineFilesStep(xmlItemReader, pubmedProcessor, pubmedItemWriter))
+                .next(vectorizeStep(vectorizeTasklet))
                 .next(cleanupStep(fileCleanupTasklet))
                 .build();
     }
@@ -130,7 +135,16 @@ public class PubmedBatchConfig {
     }
 
     /**
-     * Step 3: 처리 완료된 파일 정리 / Clean up processed files
+     * Step 3: 논문 벡터화 및 벡터 DB 저장 / Vectorize articles and save to vector DB
+     */
+    private Step vectorizeStep(VectorizeTasklet vectorizeTasklet) {
+        return new StepBuilder("vectorizeStep", jobRepository)
+                .tasklet(vectorizeTasklet, transactionManager)
+                .build();
+    }
+
+    /**
+     * Step 4: 처리 완료된 파일 정리 / Clean up processed files
      */
     private Step cleanupStep(FileCleanupTasklet fileCleanupTasklet) {
         return new StepBuilder("cleanupStep", jobRepository)
