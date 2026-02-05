@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: data-collector
+
+  # Database Configuration
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pubmed_db
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # JPA Configuration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        show_sql: false
+        jdbc:
+          batch_size: 1000
+          fetch_size: 1000
+        order_inserts: true
+        order_updates: true
+        generate_statistics: false
+    open-in-view: false
+
+  # Flyway Configuration
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    sql-migration-prefix: V
+    sql-migration-separator: __
+    sql-migration-suffixes: .sql
+    validate-on-migrate: true
+
+  # Spring Batch Configuration
+  batch:
+    jdbc:
+      initialize-schema: always
+    job:
+      enabled: false
+
+  # Spring Modulith Configuration
+  modulith:
+    events:
+      jdbc-schema-initialization:
+        enabled: true
+
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    io.brillianttiger.bio: DEBUG
+    org.springframework.batch: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    org.flywaydb: INFO
+
+# PubMed FTP Configuration
+pubmed:
+  ftp:
+    host: ftp.ncbi.nlm.nih.gov
+    port: 21
+    username: anonymous
+    password: anonymous
+    baseline-path: /pubmed/baseline/
+    update-path: /pubmed/updatefiles/
+    pmc-path: /pub/pmc/
+    local-temp-dir: ${java.io.tmpdir}/pubmed-data
+    connection-timeout: 30000
+    data-timeout: 60000
+    retry-times: 3
+
+# Batch Schedule Configuration
+batch:
+  schedule:
+    update-cron: "0 0 1 * * ?"
+    baseline-enabled: false
+  chunk-size: 1000
+  retry-limit: 3
+  skip-limit: 10
+
+# Application Configuration
+app:
+  name: PubMed Data Collector
+  version: 1.0.0
