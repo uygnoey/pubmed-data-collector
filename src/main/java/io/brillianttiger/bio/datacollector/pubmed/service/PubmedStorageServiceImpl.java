@@ -1,10 +1,6 @@
 package io.brillianttiger.bio.datacollector.pubmed.service;
 
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedArticleDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorAffiliationDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorIdentifierDto;
-import io.brillianttiger.bio.datacollector.pubmed.api.PubmedStorageService;
+import io.brillianttiger.bio.datacollector.pubmed.api.*;
 import io.brillianttiger.bio.datacollector.pubmed.domain.*;
 import io.brillianttiger.bio.datacollector.pubmed.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +27,10 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
     private final PubmedAuthorRepository pubmedAuthorRepository;
     private final PubmedAuthorAffiliationRepository pubmedAuthorAffiliationRepository;
     private final PubmedAuthorIdentifierRepository pubmedAuthorIdentifierRepository;
-    // TODO: 나머지 Repository들도 주입 필요 (MeSH, Keyword, Grant 등)
+    private final PubmedMeshHeadingRepository pubmedMeshHeadingRepository;
+    private final PubmedMeshQualifierRepository pubmedMeshQualifierRepository;
+    private final PubmedKeywordRepository pubmedKeywordRepository;
+    // TODO: Grant, Chemical 등 추가 가능
 
     @Override
     @Transactional
@@ -71,8 +70,16 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
             saveAuthors(pmid, articleDto.getAuthors());
         }
 
-        // TODO: 3. MeSH Headings 저장 / Save MeSH headings
-        // TODO: 4. Keywords 저장 / Save keywords
+        // 3. MeSH Headings 저장 / Save MeSH headings
+        if (articleDto.getMeshHeadings() != null && !articleDto.getMeshHeadings().isEmpty()) {
+            saveMeshHeadings(pmid, articleDto.getMeshHeadings());
+        }
+
+        // 4. Keywords 저장 / Save keywords
+        if (articleDto.getKeywords() != null && !articleDto.getKeywords().isEmpty()) {
+            saveKeywords(pmid, articleDto.getKeywords());
+        }
+
         // TODO: 5. Grants 저장 / Save grants
         // TODO: 6. Chemicals 저장 / Save chemicals
         // TODO: 7. Other related entities 저장
@@ -145,6 +152,77 @@ public class PubmedStorageServiceImpl implements PubmedStorageService {
         if (!allIdentifiers.isEmpty()) {
             pubmedAuthorIdentifierRepository.saveAll(allIdentifiers);
             log.debug("Saved {} author identifiers for PMID={}", allIdentifiers.size(), pmid);
+        }
+    }
+
+    /**
+     * MeSH Headings 저장 / Save MeSH headings
+     *
+     * @param pmid PubMed ID
+     * @param meshHeadingDtos MeSH Heading DTO 리스트
+     */
+    private void saveMeshHeadings(Long pmid, List<PubmedMeshHeadingDto> meshHeadingDtos) {
+        List<PubmedMeshHeading> meshHeadings = new ArrayList<>();
+        List<PubmedMeshQualifier> allQualifiers = new ArrayList<>();
+
+        for (PubmedMeshHeadingDto meshDto : meshHeadingDtos) {
+            // MeSH Heading 엔티티 생성
+            PubmedMeshHeading meshHeading = PubmedMeshHeading.builder()
+                    .pmid(pmid)
+                    .descriptorName(meshDto.getDescriptorName())
+                    .descriptorUI(meshDto.getDescriptorUI())
+                    .majorTopicYN(meshDto.getMajorTopicYN())
+                    .meshOrder(meshDto.getMeshOrder())
+                    .build();
+            meshHeadings.add(meshHeading);
+
+            // Qualifiers 추가
+            if (meshDto.getQualifiers() != null) {
+                for (PubmedMeshQualifierDto qualifierDto : meshDto.getQualifiers()) {
+                    allQualifiers.add(PubmedMeshQualifier.builder()
+                            .pmid(pmid)
+                            .meshOrder(meshDto.getMeshOrder())
+                            .qualifierName(qualifierDto.getQualifierName())
+                            .qualifierUI(qualifierDto.getQualifierUI())
+                            .majorTopicYN(qualifierDto.getMajorTopicYN())
+                            .qualifierOrder(qualifierDto.getQualifierOrder())
+                            .build());
+                }
+            }
+        }
+
+        // Batch 저장
+        if (!meshHeadings.isEmpty()) {
+            pubmedMeshHeadingRepository.saveAll(meshHeadings);
+            log.debug("Saved {} MeSH headings for PMID={}", meshHeadings.size(), pmid);
+        }
+        if (!allQualifiers.isEmpty()) {
+            pubmedMeshQualifierRepository.saveAll(allQualifiers);
+            log.debug("Saved {} MeSH qualifiers for PMID={}", allQualifiers.size(), pmid);
+        }
+    }
+
+    /**
+     * Keywords 저장 / Save keywords
+     *
+     * @param pmid PubMed ID
+     * @param keywordDtos Keyword DTO 리스트
+     */
+    private void saveKeywords(Long pmid, List<PubmedKeywordDto> keywordDtos) {
+        List<PubmedKeyword> keywords = new ArrayList<>();
+
+        for (PubmedKeywordDto keywordDto : keywordDtos) {
+            keywords.add(PubmedKeyword.builder()
+                    .pmid(pmid)
+                    .keyword(keywordDto.getKeyword())
+                    .majorTopicYN(keywordDto.getMajorTopicYN())
+                    .keywordOrder(keywordDto.getKeywordOrder())
+                    .build());
+        }
+
+        if (!keywords.isEmpty()) {
+            pubmedKeywordRepository.saveAll(keywords);
+            log.debug("Saved {} keywords for PMID={}", keywords.size(), pmid);
         }
     }
 

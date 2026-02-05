@@ -91,4 +91,6 @@ public class PubmedArticleDto {
 
     // Child Entities / 자식 엔티티
     private List<PubmedAuthorDto> authors;
+    private List<PubmedMeshHeadingDto> meshHeadings;
+    private List<PubmedKeywordDto> keywords;
 }

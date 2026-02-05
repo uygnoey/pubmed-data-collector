@@ -4,6 +4,9 @@ import io.brillianttiger.bio.datacollector.pubmed.api.PubmedArticleDto;
 import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorDto;
 import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorAffiliationDto;
 import io.brillianttiger.bio.datacollector.pubmed.api.PubmedAuthorIdentifierDto;
+import io.brillianttiger.bio.datacollector.pubmed.api.PubmedMeshHeadingDto;
+import io.brillianttiger.bio.datacollector.pubmed.api.PubmedMeshQualifierDto;
+import io.brillianttiger.bio.datacollector.pubmed.api.PubmedKeywordDto;
 import io.brillianttiger.bio.parser.pubmed.parser.PubmedXmlParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.item.ItemReader;
@@ -395,6 +398,12 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
         // Authors 추출 / Extract authors
         List<PubmedAuthorDto> authors = parseAuthors(article);
 
+        // MeSH Headings 추출 / Extract MeSH headings
+        List<PubmedMeshHeadingDto> meshHeadings = parseMeshHeadings(medlineCitation);
+
+        // Keywords 추출 / Extract keywords
+        List<PubmedKeywordDto> keywords = parseKeywords(medlineCitation);
+
         return PubmedArticleDto.builder()
                 .pmid(pmid)
                 .pmidVersion(pmidVersion)
@@ -440,7 +449,103 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
                 .numberOfReferences(numberOfReferences)
                 .coiStatement(coiStatement)
                 .authors(authors)
+                .meshHeadings(meshHeadings)
+                .keywords(keywords)
                 .build();
+    }
+
+    /**
+     * MeSH Headings 파싱 / Parse MeSH headings
+     *
+     * @param medlineCitation MedlineCitation 객체
+     * @return MeSH Heading DTO 리스트
+     */
+    private List<PubmedMeshHeadingDto> parseMeshHeadings(io.brillianttiger.bio.parser.pubmed.model.MedlineCitation medlineCitation) {
+        List<PubmedMeshHeadingDto> meshHeadings = new ArrayList<>();
+
+        if (medlineCitation == null || medlineCitation.getMeshHeadingList() == null ||
+                medlineCitation.getMeshHeadingList().getMeshHeadings() == null) {
+            return meshHeadings;
+        }
+
+        int meshOrder = 1;
+        for (var meshHeading : medlineCitation.getMeshHeadingList().getMeshHeadings()) {
+            try {
+                if (meshHeading.getDescriptorName() == null) {
+                    continue;
+                }
+
+                String descriptorName = meshHeading.getDescriptorName().getValue();
+                String descriptorUI = meshHeading.getDescriptorName().getUI();
+                Boolean majorTopicYN = "Y".equals(meshHeading.getDescriptorName().getMajorTopicYN());
+
+                // Qualifiers 파싱
+                List<PubmedMeshQualifierDto> qualifiers = new ArrayList<>();
+                if (meshHeading.getQualifierNames() != null) {
+                    int qualifierOrder = 1;
+                    for (var qualifier : meshHeading.getQualifierNames()) {
+                        if (qualifier != null && qualifier.getValue() != null) {
+                            qualifiers.add(PubmedMeshQualifierDto.builder()
+                                    .qualifierName(qualifier.getValue())
+                                    .qualifierUI(qualifier.getUI())
+                                    .majorTopicYN("Y".equals(qualifier.getMajorTopicYN()))
+                                    .qualifierOrder(qualifierOrder++)
+                                    .build());
+                        }
+                    }
+                }
+
+                meshHeadings.add(PubmedMeshHeadingDto.builder()
+                        .descriptorName(descriptorName)
+                        .descriptorUI(descriptorUI)
+                        .majorTopicYN(majorTopicYN)
+                        .meshOrder(meshOrder++)
+                        .qualifiers(qualifiers)
+                        .build());
+
+            } catch (Exception e) {
+                log.error("Failed to parse MeSH heading: {}", meshHeading, e);
+            }
+        }
+
+        return meshHeadings;
+    }
+
+    /**
+     * Keywords 파싱 / Parse keywords
+     *
+     * @param medlineCitation MedlineCitation 객체
+     * @return Keyword DTO 리스트
+     */
+    private List<PubmedKeywordDto> parseKeywords(io.brillianttiger.bio.parser.pubmed.model.MedlineCitation medlineCitation) {
+        List<PubmedKeywordDto> keywords = new ArrayList<>();
+
+        if (medlineCitation == null || medlineCitation.getKeywordLists() == null) {
+            return keywords;
+        }
+
+        int keywordOrder = 1;
+        for (var keywordList : medlineCitation.getKeywordLists()) {
+            if (keywordList == null || keywordList.getKeywords() == null) {
+                continue;
+            }
+
+            for (var keyword : keywordList.getKeywords()) {
+                try {
+                    if (keyword != null && keyword.getValue() != null) {
+                        keywords.add(PubmedKeywordDto.builder()
+                                .keyword(keyword.getValue())
+                                .majorTopicYN("Y".equals(keyword.getMajorTopicYN()))
+                                .keywordOrder(keywordOrder++)
+                                .build());
+                    }
+                } catch (Exception e) {
+                    log.error("Failed to parse keyword: {}", keyword, e);
+                }
+            }
+        }
+
+        return keywords;
     }
 
     /**
