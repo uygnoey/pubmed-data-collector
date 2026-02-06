@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -65,5 +66,29 @@ public class PubmedQueryServiceImpl implements PubmedQueryService {
     public List<PubmedArticle> findAllArticles() {
         log.debug("Finding all articles for vectorization");
         return articleRepository.findAll();
+    }
+
+    @Override
+    public PubmedArticle findByPmid(Long pmid) {
+        log.debug("Finding article by PMID: {}", pmid);
+        return articleRepository.findById(pmid).orElse(null);
+    }
+
+    @Override
+    public Page<PubmedArticle> searchByKeyword(String keyword, Pageable pageable) {
+        log.debug("Searching articles by keyword: {}", keyword);
+        return articleRepository.searchByKeyword(keyword, pageable);
+    }
+
+    @Override
+    public Page<PubmedArticle> findByMeshTerm(String meshTerm, Pageable pageable) {
+        log.debug("Finding articles by MeSH term: {}", meshTerm);
+        return articleRepository.findByMeshTerm(meshTerm, pageable);
+    }
+
+    @Override
+    public long countByCreatedAtAfter(LocalDateTime dateTime) {
+        log.debug("Counting articles created after: {}", dateTime);
+        return articleRepository.countByCreatedAtAfter(dateTime);
     }
 }

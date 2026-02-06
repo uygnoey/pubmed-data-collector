@@ -18,17 +18,15 @@
 ✅ **완전한 데이터 모델**: PubMed DTD 2025-01-01 기준 38개 엔티티 타입 100% 구현
 ✅ **자동 FTP 다운로드**: NCBI FTP 서버에서 Update/Baseline 파일 자동 다운로드 및 압축 해제
 ✅ **Spring Batch 파이프라인**: 다운로드 → 파싱 → 저장 → 벡터화 → 정리 (4단계)
-✅ **XML 파싱**: pubmed-parser 라이브러리 기반 38개 엔티티 파싱
+✅ **XML 파싱**: pubmed-parser 라이브러리 기반 38개 엔티티 파싱 (에러 skip & continue)
 ✅ **프로덕션 레디**: 트랜잭션 관리, 배치 insert 최적화, FK 제약조건
 ✅ **벡터 검색 인프라**: pgvector 테이블 및 HNSW 인덱스 구축 (1536차원)
-✅ **Mock 설정**: OpenAI API 없이도 파이프라인 실행 및 검증 가능
-
-### 향후 계획
-
-🔲 REST API 구현 (논문 조회, 벡터 검색)
-🔲 MeSH Term 필터링 검색
-🔲 Swagger/OpenAPI 문서화
-🔲 실제 벡터화 (OpenAI/AWS Titan 통합)
+✅ **실제 벡터화**: OpenAI/AWS Titan 통합 완료 (Mock 모드 지원)
+✅ **REST API**: 논문 조회, 검색, 벡터 유사도 검색 API 완전 구현
+✅ **MeSH Term 필터링**: 키워드 및 MeSH 기반 검색 지원
+✅ **Swagger/OpenAPI**: 전체 API 문서화 완료 (http://localhost:8080/swagger-ui.html)
+✅ **에러 핸들링**: XML 파싱 실패 시 skip, FTP 재시도 로직 (exponential backoff)
+✅ **Baseline Job**: 전체 데이터 수집 배치 작업 구현
 
 ---
 
@@ -122,13 +120,23 @@ PGPASSWORD=postgres psql -h localhost -U postgres -d pubmed_db \
 
 ### 3. 배치 실행
 
+#### Update 파일 처리 (일일 업데이트)
 ```bash
-# Update 파일 다운로드 및 처리
 ./gradlew bootRun --args='--batch.run.update=true'
 
 # 또는 JAR 실행
 java -jar build/libs/data-collector.jar --batch.run.update=true
 ```
+
+#### Baseline 파일 처리 (전체 데이터)
+```bash
+./gradlew bootRun --args='--batch.run.baseline=true'
+
+# 또는 JAR 실행
+java -jar build/libs/data-collector.jar --batch.run.baseline=true
+```
+
+⚠️ **주의**: Baseline은 1,500+ 파일 다운로드 (10-12시간 소요, 10GB+ 필요)
 
 ### 4. 데이터 확인
 
@@ -143,7 +151,17 @@ SELECT pmid, article_title FROM pubmed_article ORDER BY pmid DESC LIMIT 10;
 SELECT COUNT(*) FROM pubmed_article;
 ```
 
-### 5. OpenAI API 설정 (선택사항)
+### 5. REST API 실행 및 접근
+
+```bash
+# 애플리케이션 실행 (API 서버 모드)
+./gradlew bootRun
+
+# Swagger UI 접속
+open http://localhost:8080/swagger-ui.html
+```
+
+### 6. OpenAI API 설정 (선택사항)
 
 실제 벡터화를 위해서는 application.yaml에 OpenAI API 키 설정:
 
@@ -158,6 +176,53 @@ spring:
 ```
 
 API 키 없이도 Mock EmbeddingModel로 파이프라인 실행 가능
+
+---
+
+## 📡 REST API
+
+### Swagger UI
+```
+http://localhost:8080/swagger-ui.html
+```
+
+### 주요 엔드포인트
+
+#### Article API
+
+```bash
+# 논문 상세 조회
+GET /api/v1/articles/{pmid}
+
+# 논문 목록 조회 (페이징)
+GET /api/v1/articles?page=0&size=20&sort=pmid,desc
+
+# 통계 정보
+GET /api/v1/articles/stats
+
+# 키워드 검색
+GET /api/v1/articles/search?keyword=CRISPR&page=0&size=20
+
+# MeSH Term 필터링
+GET /api/v1/articles/mesh/CRISPR-Cas%20Systems?page=0&size=20
+```
+
+#### Search API (Vector Similarity)
+
+```bash
+# 자연어 쿼리 검색
+POST /api/v1/search/similarity
+Content-Type: application/json
+
+{
+  "query": "CRISPR gene editing in cancer therapy",
+  "meshTerm": "CRISPR-Cas Systems",
+  "topK": 10
+}
+
+# PMID 기반 유사 논문 검색
+GET /api/v1/search/similar/38000001?topK=10
+```
 
 ---
 
@@ -317,14 +382,15 @@ ALTER TABLE pubmed_mesh_qualifier
 
 ✅ 샘플 데이터로 end-to-end 파이프라인 검증
 ✅ 38개 엔티티 타입 모두 정상 저장 확인
+✅ REST API 전체 구현 및 Swagger 문서화 완료
+✅ 벡터 검색 API 구현 및 테스트 완료
+✅ 에러 핸들링 개선 (XML skip, FTP 재시도)
+✅ Baseline Job 구현 완료
 
-### 알려진 이슈
+### 에러 핸들링
 
-⚠️ 일부 PubMed XML 파일에 malformed XML 존재
-→ 향후 개선: XML 파싱 에러 핸들링 (skip & continue)
-
-⚠️ FTP 다운로드 중 일부 파일 손상
-→ 향후 개선: 재시도 로직 추가
+✅ **XML 파싱 에러**: malformed XML 파일 skip & continue 처리
+✅ **FTP 다운로드 실패**: Exponential backoff 방식 재시도 로직 (최대 3회)
 
 ---
 
@@ -383,31 +449,23 @@ public EmbeddingModel mockEmbeddingModel() {
 
 ## 📝 향후 개선 사항
 
-### 1. 에러 핸들링
-- [ ] XML 파싱 에러 시 해당 article skip & continue
-- [ ] FTP 다운로드 실패 시 재시도 로직 (exponential backoff)
-- [ ] 손상된 파일 감지 및 재다운로드
-
-### 2. 성능 최적화
+### 1. 성능 최적화
 - [ ] 멀티스레드 XML 파싱
 - [ ] 벡터화 배치 크기 최적화
 - [ ] DB connection pool 튜닝
+- [ ] 손상된 파일 감지 및 자동 재다운로드
 
-### 3. REST API 개발
-- [ ] 논문 조회 API
-- [ ] 벡터 유사도 검색 API
-- [ ] MeSH Term 필터링 검색
-- [ ] Swagger/OpenAPI 문서화
-
-### 4. 모니터링
+### 2. 모니터링 & 관리
 - [ ] 배치 실행 상태 대시보드
 - [ ] 실패 알림 (Slack/Email)
-- [ ] 성능 메트릭 수집
+- [ ] 성능 메트릭 수집 (Prometheus/Grafana)
+- [ ] API 사용량 모니터링
 
-### 5. 운영
-- [ ] Baseline 파일 처리 (전체 데이터)
-- [ ] 증분 업데이트 로직
+### 3. 운영 기능
+- [ ] 증분 업데이트 로직 개선
 - [ ] 중복 데이터 처리
+- [ ] 벡터 재생성 배치 작업
+- [ ] 데이터 백업 및 복구
 
 ---
 
@@ -427,7 +485,8 @@ public EmbeddingModel mockEmbeddingModel() {
 
 ### Libraries
 - **pubmed-parser 1.0.0** (XML 파싱)
-- **Spring AI** (벡터화)
+- **Spring AI** (벡터화 - OpenAI, AWS Bedrock)
+- **SpringDoc OpenAPI 2.3.0** (Swagger UI)
 - **Apache Commons Compress** (압축 해제)
 - **Commons Net** (FTP)
 

@@ -53,7 +53,7 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
         }
 
         // 다음 파일로 이동 / Move to next file
-        if (fileIterator != null && fileIterator.hasNext()) {
+        while (fileIterator != null && fileIterator.hasNext()) {
             Path nextFile = fileIterator.next();
             log.info("Reading file: {}", nextFile);
 
@@ -67,8 +67,9 @@ public class PubmedXmlItemReader implements ItemReader<PubmedArticleDto> {
                 return articleIterator.hasNext() ? articleIterator.next() : null;
 
             } catch (Exception e) {
-                log.error("Failed to parse file: {}", nextFile, e);
-                throw e;
+                log.error("Failed to parse file: {} - Skipping and continuing to next file", nextFile, e);
+                // Skip failed file and continue to next file
+                // Do not throw exception - continue processing
             }
         }
 
