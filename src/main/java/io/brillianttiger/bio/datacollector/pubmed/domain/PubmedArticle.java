@@ -10,6 +10,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * PubMed Article 핵심 정보 (Aggregate Root)
@@ -165,6 +167,21 @@ public class PubmedArticle {
     // COI Statement
     @Column(name = "coi_statement", columnDefinition = "TEXT")
     private String coiStatement;
+
+    // Relationships
+    // KR: MeSH 용어 목록 (지연 로딩, 읽기 전용)
+    // EN: MeSH headings list (lazy loading, read-only)
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pmid", referencedColumnName = "pmid", insertable = false, updatable = false)
+    @Builder.Default
+    private List<PubmedMeshHeading> meshHeadings = new ArrayList<>();
+
+    // KR: 저자 목록 (지연 로딩, 읽기 전용)
+    // EN: Authors list (lazy loading, read-only)
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pmid", referencedColumnName = "pmid", insertable = false, updatable = false)
+    @Builder.Default
+    private List<PubmedAuthor> authors = new ArrayList<>();
 
     // Timestamps
     @CreationTimestamp

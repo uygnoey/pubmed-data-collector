@@ -117,12 +117,41 @@ public class ArticleResponse {
      * @return 논문 응답 DTO / Article response DTO
      */
     public static ArticleResponse from(PubmedArticle article) {
+        // KR: 저자 목록 변환 / EN: Convert authors list
+        List<String> authorList = article.getAuthors() != null
+                ? article.getAuthors().stream()
+                .map(author -> {
+                    if (author.getCollectiveName() != null && !author.getCollectiveName().isBlank()) {
+                        return author.getCollectiveName();
+                    }
+                    StringBuilder name = new StringBuilder();
+                    if (author.getLastName() != null) {
+                        name.append(author.getLastName());
+                    }
+                    if (author.getForeName() != null) {
+                        if (name.length() > 0) name.append(" ");
+                        name.append(author.getForeName());
+                    }
+                    return name.toString();
+                })
+                .filter(name -> !name.isBlank())
+                .toList()
+                : List.of();
+
+        // KR: MeSH 용어 목록 변환 / EN: Convert MeSH terms list
+        List<String> meshTermList = article.getMeshHeadings() != null
+                ? article.getMeshHeadings().stream()
+                .map(mesh -> mesh.getDescriptorName())
+                .filter(name -> name != null && !name.isBlank())
+                .toList()
+                : List.of();
+
         return ArticleResponse.builder()
                 .pmid(article.getPmid())
                 .title(article.getArticleTitle())
                 .abstractText(article.getAbstractText())
-                .authors(List.of()) // TODO: Load from PubmedAuthor entity
-                .meshTerms(List.of()) // TODO: Load from PubmedMeshHeading entity
+                .authors(authorList)
+                .meshTerms(meshTermList)
                 .pubYear(article.getJournalPubYear())
                 .pubMonth(article.getJournalPubMonth())
                 .pubDay(article.getJournalPubDay())

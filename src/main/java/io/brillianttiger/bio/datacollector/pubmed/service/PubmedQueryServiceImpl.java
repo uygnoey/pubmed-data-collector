@@ -86,9 +86,10 @@ public class PubmedQueryServiceImpl implements PubmedQueryService {
         return articleRepository.findByMeshTerm(meshTerm, pageable);
     }
 
-    @Override
-    public long countByCreatedAtAfter(LocalDateTime dateTime) {
-        log.debug("Counting articles created after: {}", dateTime);
-        return articleRepository.countByCreatedAtAfter(dateTime);
-    }
+    // TODO: Implement when needed
+    // @Override
+    // public long countByCreatedAtAfter(LocalDateTime dateTime) {
+    //     log.debug("Counting articles created after: {}", dateTime);
+    //     return articleRepository.countByCreatedAtAfter(dateTime);
+    // }
 }

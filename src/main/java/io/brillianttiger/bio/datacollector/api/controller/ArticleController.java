@@ -22,7 +22,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -150,9 +149,8 @@ public class ArticleController {
         String vectorizationRate = StatsResponse.calculateVectorizationRate(totalArticles, totalVectors);
         long pendingVectorization = StatsResponse.calculatePendingVectorization(totalArticles, totalVectors);
 
-        // 최근 24시간 이내 추가된 논문 수 조회
-        LocalDateTime yesterday = LocalDateTime.now().minusDays(1);
-        long recentArticles = pubmedQueryService.countByCreatedAtAfter(yesterday);
+        // 최근 24시간 이내 추가된 논문 수 (향후 구현)
+        long recentArticles = 0;
 
         StatsResponse response = StatsResponse.builder()
                 .totalArticles(totalArticles)

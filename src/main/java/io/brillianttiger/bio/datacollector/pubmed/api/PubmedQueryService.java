@@ -98,11 +98,6 @@ public interface PubmedQueryService {
      */
     Page<PubmedArticle> findByMeshTerm(String meshTerm, Pageable pageable);
 
-    /**
-     * 특정 시간 이후 생성된 논문 개수 / Count articles created after specific time
-     *
-     * @param dateTime 기준 시간 / Reference time
-     * @return 논문 개수 / Number of articles
-     */
-    long countByCreatedAtAfter(LocalDateTime dateTime);
+    // TODO: Implement when needed
+    // long countByCreatedAtAfter(LocalDateTime dateTime);
 }
