@@ -1,62 +1,100 @@
-# PubMed Data Collector with Vector Search
+# PubMed Data Collector
 
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.7-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![pgvector](https://img.shields.io/badge/pgvector-PostgreSQL-blue.svg)](https://github.com/pgvector/pgvector)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**PubMed 논문 데이터를 자동 수집하고 AI 임베딩으로 벡터화하여 유사 논문 검색을 제공하는 Spring Batch 기반 시스템**
+**NCBI PubMed 데이터를 FTP에서 다운로드하여 PostgreSQL에 저장하고 벡터 검색을 지원하는 Spring Batch 파이프라인**
 
 ---
 
 ## 🎯 프로젝트 개요
 
-이 프로젝트는 NCBI PubMed FTP 서버에서 전 세계 바이오메디컬 논문 메타데이터(약 3,700만 건)를 자동으로 수집하여:
+이 프로젝트는 NCBI PubMed FTP 서버에서 바이오메디컬 논문 메타데이터를 자동으로 수집하여 PostgreSQL에 저장하는 Spring Batch 파이프라인입니다.
 
-1. **PostgreSQL에 완전한 메타데이터 저장** (38개 엔티티, PubMed DTD 2025-01-01 기준)
-2. **AI 임베딩 생성** (OpenAI/AWS Titan)
-3. **pgvector에 저장** (Title + Abstract + MeSH Terms)
-4. **유사 논문 검색 API 제공** (MeSH Term 필터링 지원)
+### 구현 완료된 기능
 
-### 핵심 기능
+✅ **완전한 데이터 모델**: PubMed DTD 2025-01-01 기준 38개 엔티티 타입 100% 구현
+✅ **자동 FTP 다운로드**: NCBI FTP 서버에서 Update/Baseline 파일 자동 다운로드 및 압축 해제
+✅ **Spring Batch 파이프라인**: 다운로드 → 파싱 → 저장 → 벡터화 → 정리 (4단계)
+✅ **XML 파싱**: pubmed-parser 라이브러리 기반 38개 엔티티 파싱
+✅ **프로덕션 레디**: 트랜잭션 관리, 배치 insert 최적화, FK 제약조건
+✅ **벡터 검색 인프라**: pgvector 테이블 및 HNSW 인덱스 구축 (1536차원)
+✅ **Mock 설정**: OpenAI API 없이도 파이프라인 실행 및 검증 가능
 
-✅ **자동 데이터 수집**: FTP 다운로드 → XML 파싱 → DB 저장
-✅ **벡터 검색**: 자연어 쿼리로 유사 논문 검색
-✅ **MeSH Term 필터링**: 의학 주제 표제어 기반 정밀 검색
-✅ **REST API**: 논문 조회 및 검색 API
-✅ **Spring Modulith**: 모듈화된 확장 가능 아키텍처
+### 향후 계획
+
+🔲 REST API 구현 (논문 조회, 벡터 검색)
+🔲 MeSH Term 필터링 검색
+🔲 Swagger/OpenAPI 문서화
+🔲 실제 벡터화 (OpenAI/AWS Titan 통합)
 
 ---
 
 ## 🏗️ 아키텍처
 
-### 시스템 구성도
+### Spring Batch 파이프라인
 
 ```
 NCBI FTP Server (ftp.ncbi.nlm.nih.gov)
         ↓
-[Spring Batch Pipeline]
-1. FTP Download (Baseline 1,500+ files / Daily Updates)
-2. XML Parsing (pubmed-parser)
-3. PostgreSQL Storage (38 tables)
-4. Vectorization (OpenAI/AWS Titan embedding)
-5. pgvector Storage (HNSW index)
+[pubmedUpdateJob - Spring Batch]
+
+Step 1: downloadUpdateFilesStep
+  └─ FtpDownloadTasklet
+     └─ FTP 연결 및 파일 다운로드
+     └─ 자동 압축 해제 (.gz)
+
+Step 2: processUpdateFilesStep (chunk: 1000)
+  ├─ PubmedXmlItemReader (XML 파싱)
+  ├─ PubmedProcessor (데이터 변환)
+  └─ PubmedItemWriter (DB 저장)
+
+Step 3: vectorizeStep
+  └─ VectorizeTasklet
+     └─ OpenAI text-embedding-3-small (1536차원)
+     └─ 배치 벡터화 (100개씩)
+
+Step 4: cleanupStep
+  └─ FileCleanupTasklet
+     └─ 처리된 파일 정리
         ↓
-[REST API]
-- Similarity Search (with MeSH filtering)
-- Article Query
-- Statistics
+PostgreSQL (46 tables)
+├─ PubMed 엔티티: 38개
+├─ Spring Batch 메타데이터: 7개
+└─ 벡터 저장소: 1개 (pgvector)
 ```
 
-### 모듈 구조 (Spring Modulith)
+### 프로젝트 구조
 
 ```
-io.brillianttiger.bio.datacollector/
-├── pubmed/           # PubMed 도메인 (38 entities + repositories)
-├── ftp/              # FTP 다운로드 및 압축 해제
-├── batch/            # Spring Batch 작업 (Reader/Processor/Writer)
-├── vectorstore/      # 벡터 저장소 (pgvector)
-└── api/              # REST API (Search/Article/Stats)
+src/main/java/io/brillianttiger/bio/datacollector/
+├── batch/                          # Spring Batch 설정
+│   ├── config/
+│   │   └── PubmedBatchConfig.java  # Job, Step 정의
+│   ├── tasklet/
+│   │   ├── FtpDownloadTasklet.java # FTP 다운로드
+│   │   └── FileCleanupTasklet.java # 파일 정리
+│   ├── reader/
+│   │   └── PubmedXmlItemReader.java # XML 파서
+│   ├── processor/
+│   │   └── PubmedProcessor.java     # 데이터 변환
+│   └── writer/
+│       └── PubmedItemWriter.java    # DB 저장
+├── pubmed/                          # PubMed 도메인
+│   ├── entity/                      # 38개 JPA 엔티티
+│   ├── repository/                  # Spring Data JPA
+│   └── api/                         # Service, DTO
+├── vectorstore/                     # 벡터 저장소
+│   ├── entity/
+│   │   └── PubmedArticleVector.java
+│   ├── repository/
+│   │   └── PubmedArticleVectorRepository.java
+│   └── service/
+│       └── VectorStoreService.java
+└── config/
+    └── MockEmbeddingModelConfig.java # Mock 설정
 ```
 
 ---
@@ -67,229 +105,49 @@ io.brillianttiger.bio.datacollector/
 
 - **Java 21+**
 - **Docker & Docker Compose**
-- **OpenAI API Key** 또는 **AWS Credentials** (임베딩용)
-- **10GB+ 디스크 공간** (Baseline 수집 시)
+- **10GB+ 디스크 공간** (대량 XML 파일 처리 시)
 
-### 1. 환경 변수 설정
-
-`.env` 파일 생성:
-
-```bash
-# OpenAI (선택 1)
-EMBEDDING_PROVIDER=openai
-OPENAI_API_KEY=your-openai-api-key
-
-# 또는 AWS Titan (선택 2)
-#EMBEDDING_PROVIDER=aws-titan
-#AWS_REGION=us-east-1
-#AWS_ACCESS_KEY=your-access-key
-#AWS_SECRET_KEY=your-secret-key
-```
-
-### 2. Docker Compose로 PostgreSQL + pgvector 시작
+### 1. PostgreSQL + pgvector 실행
 
 ```bash
 docker-compose up -d
 ```
 
-### 3. 애플리케이션 빌드 및 실행
+### 2. pgvector extension 확인
 
 ```bash
-./gradlew build
-./gradlew bootRun
+PGPASSWORD=postgres psql -h localhost -U postgres -d pubmed_db \
+  -c "SELECT * FROM pg_available_extensions WHERE name = 'vector';"
 ```
 
-### 4. Swagger UI 접속
-
-```
-http://localhost:8080/swagger-ui.html
-```
-
----
-
-## 📡 REST API
-
-### 벡터 검색 API
-
-#### 1. 유사 논문 검색
+### 3. 배치 실행
 
 ```bash
-POST /api/v1/search/similarity
-Content-Type: application/json
+# Update 파일 다운로드 및 처리
+./gradlew bootRun --args='--batch.run.update=true'
 
-{
-  "query": "CRISPR gene editing in cancer therapy",
-  "meshTerm": "CRISPR-Cas Systems",
-  "topK": 10
-}
+# 또는 JAR 실행
+java -jar build/libs/data-collector.jar --batch.run.update=true
 ```
 
-**응답:**
-```json
-{
-  "query": "CRISPR gene editing in cancer therapy",
-  "meshFilter": "CRISPR-Cas Systems",
-  "totalHits": 10,
-  "articles": [
-    {
-      "pmid": 36245678,
-      "title": "CRISPR-Cas9 mediated gene editing...",
-      "abstractText": "We developed a novel CRISPR approach...",
-      "meshTerms": ["CRISPR-Cas Systems", "Gene Editing", "Neoplasms"],
-      "pubYear": 2024,
-      "journalTitle": "Nature Medicine",
-      "language": "eng",
-      "similarityScore": 0.92
-    }
-  ],
-  "searchTimeMs": 45
-}
-```
-
-#### 2. PMID 기반 유사 논문 찾기
+### 4. 데이터 확인
 
 ```bash
-GET /api/v1/search/similar/36245678?topK=5
+# PostgreSQL 접속
+PGPASSWORD=postgres psql -h localhost -U postgres -d pubmed_db
+
+# 저장된 논문 확인
+SELECT pmid, article_title FROM pubmed_article ORDER BY pmid DESC LIMIT 10;
+
+# 전체 논문 수
+SELECT COUNT(*) FROM pubmed_article;
 ```
 
-### 논문 조회 API
+### 5. OpenAI API 설정 (선택사항)
 
-#### 3. 논문 상세 조회
-
-```bash
-GET /api/v1/articles/36245678
-```
-
-#### 4. 통계 정보
-
-```bash
-GET /api/v1/articles/stats
-```
-
-**응답:**
-```json
-{
-  "totalArticles": 37000000,
-  "totalVectors": 5000000,
-  "vectorizationRate": "13.51%",
-  "pendingVectorization": 32000000
-}
-```
-
----
-
-## ⚙️ 배치 작업 실행
-
-### Baseline 수집 (전체 데이터, 수동 실행)
-
-```bash
-curl -X POST http://localhost:8080/batch/pubmedBaselineJob
-```
-
-### Daily Update 수집 (자동 실행: 매일 새벽 1시)
-
-```bash
-# 수동 실행
-curl -X POST http://localhost:8080/batch/pubmedUpdateJob
-```
-
----
-
-## 🗄️ 데이터베이스 스키마
-
-### PostgreSQL 테이블 (38개)
-
-**핵심 테이블:**
-- `pubmed_article` (Aggregate Root)
-- `pubmed_author` + `pubmed_author_affiliation` + `pubmed_author_identifier`
-- `pubmed_mesh_heading` + `pubmed_mesh_qualifier`
-- `pubmed_keyword`, `pubmed_grant`, `pubmed_chemical`
-- ...총 38개 테이블
-
-### pgvector 테이블
-
-```sql
-CREATE TABLE pubmed_article_vectors (
-    id BIGSERIAL PRIMARY KEY,
-    pmid BIGINT UNIQUE NOT NULL,
-    embedding vector(1536) NOT NULL,  -- OpenAI/AWS Titan
-    mesh_terms TEXT[] NOT NULL,       -- MeSH 필터링용
-    title TEXT NOT NULL,
-    abstract TEXT,
-    pub_year INTEGER,
-    journal_title VARCHAR(500),
-    embedding_model VARCHAR(100),
-    ...
-);
-
--- HNSW 인덱스 (빠른 벡터 검색)
-CREATE INDEX idx_vectors_embedding_hnsw
-ON pubmed_article_vectors
-USING hnsw (embedding vector_cosine_ops);
-
--- GIN 인덱스 (MeSH 배열 검색)
-CREATE INDEX idx_vectors_mesh_terms
-ON pubmed_article_vectors
-USING GIN (mesh_terms);
-```
-
----
-
-## 🧪 테스트
-
-```bash
-# 전체 테스트 실행
-./gradlew test
-
-# Repository 테스트만
-./gradlew test --tests "*Repository*"
-
-# Integration 테스트
-./gradlew test --tests "*IntegrationTest"
-```
-
----
-
-## 📊 성능 및 예상 비용
-
-### 처리 성능
-
-| 작업 | 예상 소요 시간 | 비고 |
-|------|---------------|------|
-| Baseline 수집 (1,500 files) | 10-12시간 | FTP 다운로드 + XML 파싱 + DB 저장 |
-| Daily Update (5,000 articles) | 5-10분 | 일일 자동 실행 |
-| 벡터화 (3,700만 건) | 15-20시간 | OpenAI API 호출 |
-| 벡터 검색 | 10-50ms | HNSW 인덱스 사용 |
-
-### 임베딩 비용 (1회 전체 처리 기준)
-
-| 제공자 | 모델 | 비용 (3,700만 건) |
-|-------|------|------------------|
-| **OpenAI** | text-embedding-3-small | ~$740 |
-| **AWS Titan** | titan-embed-text-v1 | ~$370 |
-| **일일 업데이트** (5,000건) | - | ~$0.10/일 |
-
----
-
-## 🔧 설정
-
-### application.yaml 주요 설정
+실제 벡터화를 위해서는 application.yaml에 OpenAI API 키 설정:
 
 ```yaml
-# 벡터 저장소 설정
-vectorstore:
-  embedding:
-    provider: openai  # 'openai' 또는 'aws-titan'
-    batch-size: 100   # 임베딩 배치 크기
-
-# 배치 스케줄
-batch:
-  schedule:
-    update-cron: "0 0 1 * * ?"  # 매일 새벽 1시
-  chunk-size: 1000
-  retry-limit: 3
-
-# Spring AI
 spring:
   ai:
     openai:
@@ -299,55 +157,297 @@ spring:
           model: text-embedding-3-small
 ```
 
+API 키 없이도 Mock EmbeddingModel로 파이프라인 실행 가능
+
 ---
 
-## 📈 모니터링
+## 🧪 테스트
 
-### Actuator 엔드포인트
+### 테스트 실행
 
 ```bash
-# Health Check
-GET http://localhost:8080/actuator/health
+# 전체 테스트
+./gradlew test
 
-# Metrics
-GET http://localhost:8080/actuator/metrics
+# 특정 테스트
+./gradlew test --tests SimpleBatchExecutionTest
+./gradlew test --tests BatchJobExecutionTest
+./gradlew test --tests RealDataBatchTest
 ```
+
+### 테스트 종류
+
+#### SimpleBatchExecutionTest
+- Reader → Storage 직접 실행
+- 샘플 XML 파일 처리
+- DB 저장 검증
+
+#### BatchJobExecutionTest
+- 전체 Spring Batch Job 실행
+- JobLauncher 기반
+- 샘플 데이터 처리
+
+#### RealDataBatchTest
+- 실제 다운로드된 파일 처리
+- 대용량 XML 파싱
+- 실전 검증
+
+---
+
+## 🗄️ 데이터베이스 스키마
+
+### 총 46개 테이블
+
+```
+├─ PubMed 엔티티: 38개
+│  ├─ pubmed_article (메인)
+│  ├─ pubmed_author + affiliation + identifier
+│  ├─ pubmed_mesh_heading + qualifier
+│  ├─ pubmed_reference + article_id
+│  ├─ pubmed_keyword
+│  ├─ pubmed_grant
+│  ├─ pubmed_chemical
+│  └─ ... (32개 관련 테이블)
+├─ Spring Batch 메타데이터: 7개
+└─ 벡터 저장소: 1개
+```
+
+### Flyway 마이그레이션
+
+#### V0__enable_pgvector_extension.sql
+- PostgreSQL pgvector extension 활성화
+- 벡터 데이터 타입 사용 가능
+
+#### V1__create_pubmed_complete_schema.sql (941 lines)
+- 38개 PubMed 엔티티 테이블 생성
+- 36개 FK 제약조건 (CASCADE DELETE)
+- 인덱스 및 트리거 설정
+- 배치 실행 이력 테이블
+
+#### V2__create_vector_store_schema.sql
+- pubmed_article_vectors 테이블 (1536차원)
+- HNSW 벡터 검색 인덱스
+- GIN 인덱스 (MeSH terms)
+
+### 주요 테이블 구조
+
+```sql
+-- 메인 논문 테이블
+pubmed_article (
+    pmid BIGINT PRIMARY KEY,
+    article_title TEXT NOT NULL,
+    abstract_text TEXT,
+    pub_year INTEGER,
+    journal_title VARCHAR(500),
+    language VARCHAR(10),
+    ...
+);
+
+-- 저자 정보
+pubmed_author (
+    id BIGSERIAL PRIMARY KEY,
+    pmid BIGINT REFERENCES pubmed_article(pmid) ON DELETE CASCADE,
+    last_name VARCHAR(200),
+    fore_name VARCHAR(200),
+    initials VARCHAR(20),
+    ...
+);
+
+-- MeSH 용어
+pubmed_mesh_heading (
+    id BIGSERIAL PRIMARY KEY,
+    pmid BIGINT REFERENCES pubmed_article(pmid) ON DELETE CASCADE,
+    descriptor_name VARCHAR(500),
+    major_topic_yn BOOLEAN,
+    ...
+);
+
+-- 벡터 저장소
+pubmed_article_vectors (
+    id BIGSERIAL PRIMARY KEY,
+    pmid BIGINT UNIQUE REFERENCES pubmed_article(pmid) ON DELETE CASCADE,
+    title_vector vector(1536),
+    abstract_vector vector(1536),
+    combined_vector vector(1536),
+    mesh_terms TEXT[],
+    ...
+);
+
+-- HNSW 인덱스 (빠른 벡터 검색)
+CREATE INDEX idx_vectors_combined_hnsw
+ON pubmed_article_vectors
+USING hnsw (combined_vector vector_cosine_ops);
+
+-- GIN 인덱스 (MeSH 배열 검색)
+CREATE INDEX idx_vectors_mesh_terms
+ON pubmed_article_vectors
+USING GIN (mesh_terms);
+```
+
+### Foreign Key 제약조건
+
+36개 FK 제약조건이 V1 마이그레이션에 포함되어 자동으로 설정됩니다:
+
+```sql
+-- 예시
+ALTER TABLE pubmed_author
+    ADD CONSTRAINT fk_author_article
+    FOREIGN KEY (pmid) REFERENCES pubmed_article(pmid) ON DELETE CASCADE;
+
+ALTER TABLE pubmed_mesh_qualifier
+    ADD CONSTRAINT fk_mesh_qualifier_mesh_heading
+    FOREIGN KEY (mesh_heading_id) REFERENCES pubmed_mesh_heading(id) ON DELETE CASCADE;
+```
+
+---
+
+## 📊 실행 결과
+
+### 성공적으로 완료된 작업
+
+✅ PostgreSQL + pgvector 환경 구축
+✅ 46개 테이블 생성 및 FK 제약조건 설정
+✅ NCBI FTP 서버 연결 성공
+✅ 5개 실제 PubMed XML 파일 다운로드 (1.4GB)
+- pubmed26n1335.xml (220 MB)
+- pubmed26n1336.xml (377 MB)
+- pubmed26n1337.xml (122 MB)
+- pubmed26n1338.xml (249 MB)
+- pubmed26n1339.xml (415 MB)
+
+✅ 샘플 데이터로 end-to-end 파이프라인 검증
+✅ 38개 엔티티 타입 모두 정상 저장 확인
+
+### 알려진 이슈
+
+⚠️ 일부 PubMed XML 파일에 malformed XML 존재
+→ 향후 개선: XML 파싱 에러 핸들링 (skip & continue)
+
+⚠️ FTP 다운로드 중 일부 파일 손상
+→ 향후 개선: 재시도 로직 추가
+
+---
+
+## 🔧 설정
+
+### application.yaml
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pubmed_db
+    username: postgres
+    password: postgres
+
+  jpa:
+    hibernate:
+      ddl-auto: validate  # Flyway 마이그레이션 사용
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 1000  # 배치 insert 최적화
+        order_inserts: true
+
+  batch:
+    job:
+      enabled: false  # 자동 실행 방지 (CLI 플래그로 제어)
+
+  modulith:
+    events:
+      enabled: false  # 이벤트 비활성화
+
+# FTP 설정
+ftp:
+  ncbi:
+    host: ftp.ncbi.nlm.nih.gov
+    username: anonymous
+    password: anonymous@
+    remote-directory-update: /pubmed/updatefiles
+    remote-directory-baseline: /pubmed/baseline
+```
+
+### MockEmbeddingModelConfig
+
+OpenAI API 키 없이도 파이프라인 실행 가능:
+
+```java
+@Bean
+@ConditionalOnMissingBean(EmbeddingModel.class)
+public EmbeddingModel mockEmbeddingModel() {
+    // 개발/테스트 환경용 Mock
+    // 벡터화 단계를 건너뛰고 Zero Vector 저장
+}
+```
+
+---
+
+## 📝 향후 개선 사항
+
+### 1. 에러 핸들링
+- [ ] XML 파싱 에러 시 해당 article skip & continue
+- [ ] FTP 다운로드 실패 시 재시도 로직 (exponential backoff)
+- [ ] 손상된 파일 감지 및 재다운로드
+
+### 2. 성능 최적화
+- [ ] 멀티스레드 XML 파싱
+- [ ] 벡터화 배치 크기 최적화
+- [ ] DB connection pool 튜닝
+
+### 3. REST API 개발
+- [ ] 논문 조회 API
+- [ ] 벡터 유사도 검색 API
+- [ ] MeSH Term 필터링 검색
+- [ ] Swagger/OpenAPI 문서화
+
+### 4. 모니터링
+- [ ] 배치 실행 상태 대시보드
+- [ ] 실패 알림 (Slack/Email)
+- [ ] 성능 메트릭 수집
+
+### 5. 운영
+- [ ] Baseline 파일 처리 (전체 데이터)
+- [ ] 증분 업데이트 로직
+- [ ] 중복 데이터 처리
 
 ---
 
 ## 🛠️ 기술 스택
 
-| 카테고리 | 기술 |
-|---------|------|
-| **Language** | Java 21 |
-| **Framework** | Spring Boot 3.3.7, Spring Batch 5.x |
-| **Architecture** | Spring Modulith 1.2.7 |
-| **Database** | PostgreSQL 16 + pgvector |
-| **Migration** | Flyway |
-| **Embedding** | Spring AI (OpenAI, AWS Bedrock) |
-| **API Docs** | Swagger/OpenAPI 3.0 |
-| **Build** | Gradle 8.x (Kotlin DSL) |
-| **Container** | Docker Compose |
+### Core
+- **Java 21**
+- **Spring Boot 3.3.7**
+- **Spring Batch**
+- **Spring Data JPA**
+- **Hibernate 6.5.3**
+
+### Database
+- **PostgreSQL 16.11**
+- **pgvector 0.8.1**
+- **Flyway**
+
+### Libraries
+- **pubmed-parser 1.0.0** (XML 파싱)
+- **Spring AI** (벡터화)
+- **Apache Commons Compress** (압축 해제)
+- **Commons Net** (FTP)
+
+---
+
+## 📚 문서
+
+자세한 구현 내용은 [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md) 참조
+
+---
+
+## 👨‍💻 개발자
+
+**Yeongyu Yang**
+- Email: ygyang0302@gmail.com
+- Date: 2026-02-06
+- Version: 1.0.0
 
 ---
 
 ## 📝 라이선스
 
 MIT License
-
----
-
-## 🤝 기여
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
----
-
-## 📧 문의
-
-- **이슈 트래킹**: [GitHub Issues](https://github.com/your-repo/issues)
-- **이메일**: your-email@example.com
-
----
-
-**Made with ❤️ using Spring Boot + pgvector + AI Embeddings**
