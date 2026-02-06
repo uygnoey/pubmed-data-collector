@@ -52,8 +52,9 @@ spring:
   # Spring Modulith Configuration
   modulith:
     events:
+      enabled: false
       jdbc-schema-initialization:
-        enabled: true
+        enabled: false
 
   # Spring AI Configuration
   ai:
